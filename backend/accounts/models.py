@@ -5,6 +5,8 @@ from django.contrib.auth.models import AbstractUser
 
 class User(AbstractUser):
     email = models.EmailField(unique=True)
+    phone_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
+
     class Role(models.TextChoices):
         MANUFACTURER = 'MANUFACTURER', 'Manufacturer'
         BUYER = 'BUYER', 'Buyer'
@@ -23,6 +25,18 @@ class User(AbstractUser):
         blank=True,
         related_name='users'
     )
+
+
+class PhoneOTP(models.Model):
+    phone_number = models.CharField(max_length=20)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    is_used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'OTP for {self.phone_number}'
 
 
 class Company(models.Model):
