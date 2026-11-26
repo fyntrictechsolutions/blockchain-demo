@@ -6,16 +6,18 @@ from .models import Product, Batch, Document
 from .serializers import ProductSerializer, BatchSerializer
 from chain.models import ChainTx
 from chain.services import hash_file, register_batch_on_chain
-
+from accounts.permissions import IsManufacturerOrReadOnly
 
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
+    permission_classes= [IsManufacturerOrReadOnly]
 
 
 class BatchViewSet(viewsets.ModelViewSet):
     queryset = Batch.objects.all()
     serializer_class = BatchSerializer
+    permission_classes = [IsManufacturerOrReadOnly]
 
     def create(self, request, *args, **kwargs):
         # 1. Validate batch fields using our existing BatchSerializer

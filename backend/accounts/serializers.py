@@ -10,6 +10,7 @@ from google.oauth2 import id_token as google_id_token
 from rest_framework import serializers
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User, Company, PhoneOTP
@@ -46,10 +47,8 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_role(self, value):
-        if value == User.Role.ADMIN:
-            raise serializers.ValidationError(
-                'Admin accounts cannot be created by registration.'
-            )
+        if value!= User.Role.BUYER:
+            raise serializers.ValidationError('Only buyer accounts can be created through registration.')
         return value
 
     def create(self, validated_data):
@@ -122,23 +121,23 @@ class ChangePasswordSerializer(serializers.Serializer):
 class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
-def save(self, **kwargs):
-    try:
-        refresh = RefreshToken(self.validated_data['refresh'])
+    def save(self, **kwargs):
+        try:
+            refresh = RefreshToken(self.validated_data['refresh'])
 
-        user_id = refresh.get(api_settings.USER_ID_CLAIM)
+            user_id = refresh.get(api_settings.USER_ID_CLAIM)
 
-        if str(user_id) != str(self.context['request'].user.pk):
+            if str(user_id) != str(self.context['request'].user.pk):
+                raise serializers.ValidationError(
+                    {'refresh': 'This token does not belong to you.'}
+                )
+
+            refresh.blacklist()
+
+        except TokenError:
             raise serializers.ValidationError(
-                {'refresh': 'This token does not belong to you.'}
+                {'refresh': 'Token is invalid or already expired.'}
             )
-
-        refresh.blacklist()
-
-    except TokenError:
-        raise serializers.ValidationError(
-            {'refresh': 'Token is invalid or already expired.'}
-        )
 
 
 class SendOTPSerializer(serializers.Serializer):
