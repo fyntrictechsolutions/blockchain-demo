@@ -1,0 +1,234 @@
+import { API_BASE, apiRequest } from "./api";
+import { DEMO_MODE } from "./dataMode";
+import {
+  archiveDemoProduct,
+  createDemoProduct,
+  getDemoBatches,
+  getDemoProduct,
+  getDemoProducts,
+  registerDemoBatch,
+  updateDemoProduct,
+} from "./demoDataService";
+
+function getApiPath(url) {
+  const baseUrl = new URL(`${API_BASE}/`);
+  const nextUrl = new URL(url, baseUrl);
+
+  if (
+    nextUrl.origin !== baseUrl.origin ||
+    !nextUrl.pathname.startsWith(baseUrl.pathname)
+  ) {
+    throw new Error("The API returned an invalid pagination URL.");
+  }
+
+  return `/${nextUrl.pathname.slice(baseUrl.pathname.length)}${nextUrl.search}`;
+}
+
+async function getCollection(path, collectionName, token) {
+  const records = [];
+  const visitedPaths = new Set();
+  let nextPath = path;
+
+  while (nextPath) {
+    if (visitedPaths.has(nextPath)) {
+      throw new Error(`The ${collectionName} API returned a pagination loop.`);
+    }
+    visitedPaths.add(nextPath);
+
+    const data = await apiRequest(nextPath, { token });
+    if (Array.isArray(data)) {
+      records.push(...data);
+      break;
+    }
+
+    const page = Array.isArray(data?.results)
+      ? data.results
+      : data?.[collectionName];
+    if (!Array.isArray(page)) {
+      throw new Error(
+        `The ${collectionName} API returned an unsupported response.`,
+      );
+    }
+
+    records.push(...page);
+    nextPath = data.next ? getApiPath(data.next) : "";
+  }
+
+  return records;
+}
+
+export function normalizeProduct(product) {
+  const id =
+    product?.id ??
+    product?._id ??
+    product?.product_id ??
+    product?.productId;
+  if (id === undefined || id === null || id === "") {
+    throw new Error("The products API returned a product without an ID.");
+  }
+  const gradeRecords =
+    product.availableGrades ??
+    product.available_grades ??
+    product.grades ??
+    (product.steelGrade || product.steel_grade || product.grade
+      ? [product.steelGrade || product.steel_grade || product.grade]
+      : []);
+  const availableGrades = Array.isArray(gradeRecords)
+    ? gradeRecords
+        .map((grade, index) => {
+          const gradeName =
+            typeof grade === "string"
+              ? grade
+              : grade?.name || grade?.grade || grade?.value || "";
+          if (!gradeName) return null;
+
+          return {
+            ...(typeof grade === "object" ? grade : {}),
+            id: String(
+              typeof grade === "object"
+                ? grade.id ?? grade._id ?? gradeName
+                : gradeName || index,
+            ),
+            name: String(gradeName),
+            active:
+              typeof grade === "object"
+                ? Boolean(
+                    grade.is_active ??
+                      grade.isActive ??
+                      grade.active ??
+                      true,
+                  )
+                : true,
+          };
+        })
+        .filter(Boolean)
+    : [];
+  const legacyGrade =
+    product.steelGrade ||
+    product.steel_grade ||
+    product.grade ||
+    availableGrades.find((grade) => grade.active)?.name ||
+    availableGrades[0]?.name ||
+    "";
+
+  return {
+    ...product,
+    id: String(id),
+    name: product.name || product.product_name || "",
+    steelBrand:
+      product.steelBrand ||
+      product.steel_brand ||
+      product.brand ||
+      "",
+    steelGrade: legacyGrade,
+    grade: legacyGrade,
+    availableGrades,
+    description: product.description || "",
+    pricePerTonne:
+      product.pricePerTonne ??
+      product.price_per_tonne ??
+      product.price ??
+      "",
+    archived: Boolean(
+      product.archived ??
+        product.isArchived ??
+        product.is_archived ??
+        product.archived_at,
+    ),
+  };
+}
+
+export function normalizeBatch(batch) {
+  const batchCode =
+    batch?.batchCode || batch?.batch_code || batch?.batch_id || "";
+  const id = batch?.id ?? batch?._id ?? batchCode;
+  const relatedProduct =
+    typeof batch?.product === "object" ? batch.product : null;
+  const productId =
+    batch?.productId ??
+    batch?.product_id ??
+    relatedProduct?.id ??
+    relatedProduct?._id ??
+    batch?.product;
+
+  if (!batchCode) {
+    throw new Error("The batches API returned a batch without a batch ID.");
+  }
+
+  return {
+    ...batch,
+    id: id === undefined || id === null ? batchCode : String(id),
+    batchCode: String(batchCode),
+    productId:
+      productId === undefined || productId === null
+        ? ""
+        : String(productId),
+  };
+}
+
+export async function getCatalogProducts(token) {
+  if (DEMO_MODE) {
+    return getDemoProducts().map(normalizeProduct);
+  }
+  const products = await getCollection("/api/products/", "products", token);
+  return products.map(normalizeProduct);
+}
+
+export async function getRegisteredBatches(token) {
+  if (DEMO_MODE) {
+    return getDemoBatches().map(normalizeBatch);
+  }
+  const batches = await getCollection("/api/batches/", "batches", token);
+  return batches.map(normalizeBatch);
+}
+
+export async function getProducts() {
+  if (DEMO_MODE) {
+    return getDemoProducts({ includeArchived: false, ownerScoped: false })
+      .map((product) => getDemoProduct(product.id, { publicCatalog: true }))
+      .map(normalizeProduct);
+  }
+  const products = await getCollection("/api/products/", "products");
+  return products.map(normalizeProduct).filter((product) => !product.archived);
+}
+
+export async function getProduct(id) {
+  if (DEMO_MODE) return normalizeProduct(getDemoProduct(id, { publicCatalog: true }));
+  return normalizeProduct(await apiRequest(`/api/products/${id}/`));
+}
+
+export const createProduct = (payload, token) =>
+  DEMO_MODE
+    ? Promise.resolve(createDemoProduct(payload))
+    : apiRequest("/api/products/", {
+    method: "POST",
+    body: payload,
+    token,
+  });
+
+export const updateProduct = (id, payload, token) =>
+  DEMO_MODE
+    ? Promise.resolve(updateDemoProduct(id, payload))
+    : apiRequest(`/api/products/${encodeURIComponent(id)}/`, {
+    method: "PATCH",
+    body: payload,
+    token,
+  });
+
+export const archiveProduct = (id, token) =>
+  DEMO_MODE
+    ? Promise.resolve(archiveDemoProduct(id))
+    : apiRequest(`/api/products/${encodeURIComponent(id)}/`, {
+    method: "PATCH",
+    body: { is_archived: true },
+    token,
+  });
+
+export const registerBatch = (formData, token) =>
+  DEMO_MODE
+    ? registerDemoBatch(formData)
+    : apiRequest("/api/batches/", {
+    method: "POST",
+    body: formData,
+    token,
+  });

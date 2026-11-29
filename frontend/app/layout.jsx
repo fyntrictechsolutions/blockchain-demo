@@ -1,27 +1,24 @@
-
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import SiteLayout from "../components/SiteLayout";
+import { CartProvider } from "../context/CartContext";
+import { DEMO_MODE } from "../services/dataMode";
 
 export const metadata = {
-  title: "Blockchain Demo",
-  description: "Blockchain Demo Project",
+  title: DEMO_MODE
+    ? "ProofMesh Mart | Steel Passport Demo"
+    : "ProofMesh Mart | Verified Steel. Trusted Construction.",
+  description: DEMO_MODE
+    ? "Explore the ProofMesh Mart workflow with browser-local demo data."
+    : "Shop TMT steel bars with blockchain-backed batch passports.",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        {children}
+      <body>
+        <CartProvider>
+          <SiteLayout>{children}</SiteLayout>
+        </CartProvider>
       </body>
     </html>
   );
