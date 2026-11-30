@@ -26,12 +26,15 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     phone_number = serializers.CharField(
         max_length=20,
-        required=False,
-        allow_blank=True
+        required=True,
+        allow_null=False,
+        allow_blank=False
     )
     company = serializers.PrimaryKeyRelatedField(
         queryset=Company.objects.all(),
-        required=False
+        #Company name while registering is mandatory for buyer so required=True
+        required=True,
+        allow_null=False,
     )
 
     class Meta:
@@ -41,7 +44,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate_phone_number(self, value):
         value = clean_phone(value)
         if not value:
-            return None
+            raise serializers.ValidationError('Phone number is required')
         if User.objects.filter(phone_number=value).exists():
             raise serializers.ValidationError('This phone number is already registered.')
         return value

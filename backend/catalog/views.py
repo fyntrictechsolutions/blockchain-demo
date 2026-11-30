@@ -1,6 +1,7 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from django.db import transaction
+from rest_framework.exceptions import ValidationError
 
 from .models import Product, Batch, Document
 from .serializers import ProductSerializer, BatchSerializer
@@ -8,10 +9,18 @@ from chain.models import ChainTx
 from chain.services import hash_file, register_batch_on_chain
 from accounts.permissions import IsManufacturerOrReadOnly
 
+
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
     permission_classes= [IsManufacturerOrReadOnly]
+
+# to link new products to the logged-in admin’s company.
+    def perform_create(self,serializer):
+        company=self.request.user.company
+        if company is None:
+            raise ValidationError('Your account is not linked to a company.')
+        serializer.save(product_company=company)
 
 
 class BatchViewSet(viewsets.ModelViewSet):
@@ -23,6 +32,8 @@ class BatchViewSet(viewsets.ModelViewSet):
         # 1. Validate batch fields using our existing BatchSerializer
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+
 
         # 2. Check if a certificate file was uploaded in the form
         pdf_file = request.FILES.get('certificate') or request.FILES.get('document_file')
