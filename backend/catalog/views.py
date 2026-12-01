@@ -1,8 +1,6 @@
-from django.shortcuts import get_object_or_404
+
 from rest_framework import viewsets, status
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.views import APIView
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
@@ -19,22 +17,20 @@ class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
     permission_classes= [IsManufacturerOrReadOnly]
 
-<<<<<<< Updated upstream
+
 # to link new products to the logged-in admin’s company.
     def perform_create(self,serializer):
         company=self.request.user.company
         if company is None:
             raise ValidationError('Your account is not linked to a company.')
         serializer.save(product_company=company)
-=======
+
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
         if user.is_authenticated and user.role == User.Role.ADMIN:
             return queryset
         return queryset.filter(product_is_active=True)
->>>>>>> Stashed changes
-
 
 class BatchViewSet(viewsets.ModelViewSet):
     queryset = Batch.objects.all()
@@ -94,53 +90,3 @@ class BatchViewSet(viewsets.ModelViewSet):
         return Response(response_data, status=status.HTTP_201_CREATED)
 
 
-class PublicPassportView(APIView):
-    permission_classes = [AllowAny]
-
-    def get(self, request, batch_code):
-        batch = get_object_or_404(
-            Batch.objects.select_related(
-                'batch_product__product_company',
-                'batch_current_holder',
-            ).prefetch_related('documents'),
-            batch_code=batch_code,
-        )
-        document = batch.documents.order_by('-document_uploaded_at').first()
-        certificate_url = ''
-        if document and document.document_file:
-            certificate_url = request.build_absolute_uri(
-                document.document_file.url
-            )
-
-        product = batch.batch_product
-        certificate_name = (
-            document.document_file.name.rsplit('/', 1)[-1]
-            if document and document.document_file
-            else ''
-        )
-        certificate_hash = document.document_sha256 if document else ''
-
-        return Response({
-            'batch': {
-                'batch_code': batch.batch_code,
-                'product_name': product.product_name,
-                'product_brand': product.product_company.company_name,
-                'steel_grade': product.product_grade,
-                'quantity': str(batch.batch_quantity),
-                'manufacturing_date': (
-                    batch.batch_manufacturing_date.isoformat()
-                    if batch.batch_manufacturing_date
-                    else ''
-                ),
-                'current_holder': batch.batch_current_holder.company_name,
-                'registered_at': batch.batch_created_at.isoformat(),
-                'certificate_name': certificate_name,
-                'certificate_url': certificate_url,
-                'certificate_hash': certificate_hash,
-                'certificate': {
-                    'name': certificate_name,
-                    'url': certificate_url,
-                    'sha256': certificate_hash,
-                } if document else None,
-            },
-        })

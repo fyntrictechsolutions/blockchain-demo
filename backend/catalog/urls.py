@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ProductViewSet, BatchViewSet, PublicPassportView
+from .views import ProductViewSet, BatchViewSet
 
 # 1. Create a router object
 router = DefaultRouter()
@@ -18,6 +18,6 @@ router.register(r'batches', BatchViewSet, basename='batch')
 
 # 3. The API URLs are determined automatically by the router
 urlpatterns = [
-    path('passport/<str:batch_code>/', PublicPassportView.as_view(), name='public-passport'),
+   
     path('', include(router.urls)),
 ]
