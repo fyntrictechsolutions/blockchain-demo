@@ -4,15 +4,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getOrders } from "../../services/orderService";
-import { getProducts } from "../../services/productService";
-import { DEMO_MODE } from "../../services/dataMode";
-import useDemoDataVersion from "../../services/useDemoDataVersion";
-import RoleRouteGuard from "../../components/RoleRouteGuard";
-import { getAccessToken, logoutUser } from "../../services/authService";
-import useAuth from "../../services/useAuth";
+import { getOrders } from "../../../services/orderService";
+import { getProducts } from "../../../services/productService";
+import { DEMO_MODE } from "../../../services/dataMode";
+import useDemoDataVersion from "../../../services/useDemoDataVersion";
+import RoleRouteGuard from "../../../components/RoleRouteGuard";
+import { getAccessToken } from "../../../services/authService";
 import {
-  LayoutDashboard,
   ShoppingBag,
   Package,
   ShoppingCart,
@@ -22,12 +20,8 @@ import {
   ArrowRight,
   CheckCircle2,
   Truck,
-  LogOut,
-  Menu,
-  X,
   ChevronRight,
   Boxes,
-  ExternalLink,
 } from "lucide-react";
 
 const quickLinks = [
@@ -62,14 +56,12 @@ const quickLinks = [
 ];
 
 function BuyerDashboardContent() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [batchCode, setBatchCode] = useState("");
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [loadError, setLoadError] = useState("");
   const router = useRouter();
   const dataVersion = useDemoDataVersion();
-  const { user } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -156,199 +148,9 @@ function BuyerDashboardContent() {
     router.push(`/passport/${encodeURIComponent(code)}`);
   };
 
-  const handleLogout = async () => {
-    try {
-      await logoutUser();
-    } finally {
-      router.push("/login");
-    }
-  };
-  const buyerName =
-    [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
-    user?.name ||
-    user?.username ||
-    "Buyer";
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-
-      {/* Mobile Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-300 lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <div className="flex h-20 items-center justify-between border-b border-slate-100 px-6">
-          <Link href="/buyer" className="flex items-center gap-3">
-            <div className="rounded-xl bg-blue-600 p-2.5 text-white">
-              <Boxes size={23} />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight">
-                ProofMesh
-              </h1>
-              <p className="text-xs text-slate-500">
-                Steel Passport
-              </p>
-            </div>
-          </Link>
-
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden"
-          >
-            <X size={21} />
-          </button>
-        </div>
-
-        <div className="px-4 py-6">
-          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Workspace
-          </p>
-
-          <nav className="space-y-1">
-            <Link
-              href="/buyer"
-              className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700"
-            >
-              <LayoutDashboard size={19} />
-              Dashboard
-            </Link>
-
-            <Link
-              href="/shop"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-            >
-              <ShoppingBag size={19} />
-              Shop Steel
-            </Link>
-
-            <Link
-              href="/orders"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-            >
-              <Package size={19} />
-              My Orders
-            </Link>
-
-            <Link
-              href="/cart"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-            >
-              <ShoppingCart size={19} />
-              My Cart
-            </Link>
-          </nav>
-
-          <p className="mb-3 mt-8 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Blockchain
-          </p>
-
-          <nav className="space-y-1">
-            <Link
-              href="/shop"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-            >
-              <Search size={19} />
-              Find Steel
-            </Link>
-
-            <Link
-              href="/passport"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-            >
-              <ShieldCheck size={19} />
-              Verify Passport
-            </Link>
-
-            <Link
-              href="/passport"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600"
-            >
-              <QrCode size={19} />
-              Scan QR
-            </Link>
-          </nav>
-        </div>
-
-        <div className="mt-auto border-t border-slate-100 p-4">
-          <Link
-            href="/"
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-600 hover:bg-slate-50"
-          >
-            <ExternalLink size={18} />
-            Visit Website
-          </Link>
-
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-600 hover:bg-red-50"
-          >
-            <LogOut size={18} />
-            Logout
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="min-h-screen lg:pl-64">
-
-        {/* Header */}
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white/95 px-5 backdrop-blur sm:px-8">
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"
-            >
-              <Menu size={22} />
-            </button>
-
-            <div>
-              <h2 className="text-lg font-bold text-slate-800">
-                Buyer Dashboard
-              </h2>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                Manage your steel purchases and verification
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/cart"
-              className="relative rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50"
-            >
-              <ShoppingCart size={20} />
-            </Link>
-
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
-                B
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-sm font-semibold">{buyerName}</p>
-                <p className="text-xs text-slate-500">Buyer</p>
-              </div>
-            </div>
-            <Link
-              href="/change-password"
-              className="hidden text-xs font-semibold text-blue-700 sm:block"
-            >
-              Change password
-            </Link>
-          </div>
-        </header>
-
-        <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
+      <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
           {loadError && (
             <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
               Unable to load your dashboard data: {loadError}
@@ -664,8 +466,7 @@ function BuyerDashboardContent() {
             <p>{DEMO_MODE ? "Demo mode — blockchain not connected" : "Powered by Blockchain Technology"}</p>
           </footer>
 
-        </div>
-      </main>
+      </div>
     </div>
   );
 }

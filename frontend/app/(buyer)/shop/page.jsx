@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ProductCard from "../../components/ProductCard";
-import { getProducts } from "../../services/productService";
-import useDemoDataVersion from "../../services/useDemoDataVersion";
+import ProductCard from "../../../components/ProductCard";
+import { getProducts } from "../../../services/productService";
+import useDemoDataVersion from "../../../services/useDemoDataVersion";
 
 export default function ShopPage() {
   const [products, setProducts] = useState([]);

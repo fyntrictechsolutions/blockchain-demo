@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { DEMO_MODE } from "../../services/dataMode";
+import { DEMO_MODE } from "../../../services/dataMode";
 
 export default function PassportLookupPage() {
   const [batchId, setBatchId] = useState("");

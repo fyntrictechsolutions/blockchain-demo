@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, ShieldCheck, ShoppingCart, X } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { logoutUser } from "../services/authService";
@@ -12,28 +12,31 @@ export default function Navbar() {
   const { cartItems } = useCart();
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated, role, user } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const [open, setOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const [activeHash, setActiveHash] = useState("");
 
-  const links =
-    role === "admin"
-      ? [
-          ["Home", "/"],
-          ["Shop", "/shop"],
-          ["Admin Dashboard", "/admin"],
-        ]
-      : role === "buyer"
-        ? [
-            ["Home", "/"],
-            ["Shop", "/shop"],
-            ["Buyer Dashboard", "/buyer"],
-            ["My Orders", "/orders"],
-          ]
-        : [
-            ["Home", "/"],
-            ["Shop", "/shop"],
-          ];
+  const links = [
+    ["Home", "/"],
+    ["Shop Steel", "/shop"],
+    ["Verify Passport", "/passport"],
+    ["Scan QR", "/scan-qr"],
+    ["How It Works", "/#how-it-works"],
+  ];
+  const dashboardLink =
+    isAuthenticated && role === "admin"
+      ? ["Admin Dashboard", "/admin"]
+      : isAuthenticated && role === "buyer"
+        ? ["Buyer Dashboard", "/buyer"]
+        : null;
+
+  useEffect(() => {
+    const updateHash = () => setActiveHash(window.location.hash);
+    updateHash();
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, []);
 
   async function handleLogout() {
     setLogoutError("");
@@ -48,6 +51,11 @@ export default function Navbar() {
   }
 
   const closeMenu = () => setOpen(false);
+  const isActive = (href) =>
+    href === "/#how-it-works"
+      ? pathname === "/" && activeHash === "#how-it-works"
+      : pathname === href ||
+        (href === "/passport" && pathname.startsWith("/passport/"));
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -61,16 +69,25 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav
+          aria-label="Main navigation"
+          className="hidden items-center gap-4 2xl:flex"
+        >
           {links.map(([label, href]) => (
             <Link
               key={href}
               href={href}
+              onClick={() => {
+                if (href === "/#how-it-works") {
+                  setActiveHash("#how-it-works");
+                }
+              }}
               className={`text-sm font-semibold ${
-                pathname === href
+                isActive(href)
                   ? "text-blue-800"
-                  : "text-slate-600 hover:text-blue-800"
+                  : "text-slate-600 transition hover:text-blue-800"
               }`}
+              aria-current={isActive(href) ? "page" : undefined}
             >
               {label}
             </Link>
@@ -78,11 +95,11 @@ export default function Navbar() {
         </nav>
 
         <div className="flex items-center gap-3">
-          {role !== "admin" && (
+          {(!isAuthenticated || role !== "admin") && (
             <Link
               href="/cart"
               aria-label="Shopping cart"
-              className="relative rounded-xl bg-white-900 p-3 text-white"
+              className="relative rounded-xl p-2.5 text-slate-700 hover:bg-slate-100"
             >
               <ShoppingCart size={19} />
               {cartItems.length > 0 && (
@@ -92,34 +109,46 @@ export default function Navbar() {
               )}
             </Link>
           )}
-          {isAuthenticated ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="hidden text-sm font-bold text-red-700 sm:block"
-            >
-              Log out {user?.name || user?.username || ""}
-            </button>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="hidden text-sm font-bold text-slate-700 sm:block"
-              >
-                Login
-              </Link>
-              <Link
-                href="/register"
-                className="hidden rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white sm:block"
-              >
-                Register
-              </Link>
-            </>
-          )}
+          <div className="hidden items-center gap-2 sm:flex">
+            {isAuthenticated ? (
+              <>
+                {dashboardLink && (
+                  <Link
+                    href={dashboardLink[1]}
+                    className="rounded-lg px-3 py-2 text-sm font-bold text-blue-800 hover:bg-blue-50"
+                  >
+                    {dashboardLink[0]}
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="text-sm font-bold text-red-700"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="hidden text-sm font-bold text-slate-700 sm:block"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  className="hidden rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white sm:block"
+                >
+                  Register
+                </Link>
+              </>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
-            className="rounded-lg border p-2 md:hidden"
+            className="rounded-lg border border-slate-300 p-2 2xl:hidden"
             aria-label={open ? "Close navigation" : "Open navigation"}
             aria-expanded={open}
           >
@@ -135,19 +164,34 @@ export default function Navbar() {
       )}
 
       {open && (
-        <nav className="container-page grid gap-1 pb-4 md:hidden">
+        <nav
+          aria-label="Mobile navigation"
+          className="container-page grid gap-1 pb-4 2xl:hidden"
+        >
           {links.map(([label, href]) => (
             <Link
               onClick={closeMenu}
-              className="rounded-lg px-3 py-2 font-semibold hover:bg-slate-100"
+              className={`rounded-lg px-3 py-2 font-semibold hover:bg-slate-100 ${
+                isActive(href) ? "bg-blue-50 text-blue-800" : ""
+              }`}
               key={href}
               href={href}
+              aria-current={isActive(href) ? "page" : undefined}
             >
               {label}
             </Link>
           ))}
           {isAuthenticated ? (
             <>
+              {dashboardLink && (
+                <Link
+                  onClick={closeMenu}
+                  className="rounded-lg px-3 py-2 font-semibold text-blue-800 hover:bg-blue-50"
+                  href={dashboardLink[1]}
+                >
+                  {dashboardLink[0]}
+                </Link>
+              )}
               <Link
                 onClick={closeMenu}
                 className="rounded-lg px-3 py-2 font-semibold hover:bg-slate-100"

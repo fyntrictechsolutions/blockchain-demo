@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
-import StatusBadge from "../../../components/StatusBadge";
-import { API_BASE } from "../../../services/api";
-import { getPassport } from "../../../services/orderService";
-import { DEMO_MODE } from "../../../services/dataMode";
-import { getDemoPassportCertificate } from "../../../services/demoDataService";
-import useDemoDataVersion from "../../../services/useDemoDataVersion";
+import StatusBadge from "../../../../components/StatusBadge";
+import { API_BASE } from "../../../../services/api";
+import { getPassport } from "../../../../services/orderService";
+import { DEMO_MODE } from "../../../../services/dataMode";
+import { getDemoPassportCertificate } from "../../../../services/demoDataService";
+import useDemoDataVersion from "../../../../services/useDemoDataVersion";
 
 const abi = [
   {
