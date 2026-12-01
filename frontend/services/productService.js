@@ -70,8 +70,16 @@ export function normalizeProduct(product) {
     product.availableGrades ??
     product.available_grades ??
     product.grades ??
-    (product.steelGrade || product.steel_grade || product.grade
-      ? [product.steelGrade || product.steel_grade || product.grade]
+    (product.steelGrade ||
+    product.steel_grade ||
+    product.product_grade ||
+    product.grade
+      ? [
+          product.steelGrade ||
+            product.steel_grade ||
+            product.product_grade ||
+            product.grade,
+        ]
       : []);
   const availableGrades = Array.isArray(gradeRecords)
     ? gradeRecords
@@ -118,22 +126,25 @@ export function normalizeProduct(product) {
     steelBrand:
       product.steelBrand ||
       product.steel_brand ||
+      product.product_company_name ||
       product.brand ||
       "",
     steelGrade: legacyGrade,
     grade: legacyGrade,
     availableGrades,
-    description: product.description || "",
+    description: product.description || product.product_description || "",
     pricePerTonne:
       product.pricePerTonne ??
       product.price_per_tonne ??
+      product.product_price_per_tonne ??
       product.price ??
       "",
     archived: Boolean(
       product.archived ??
         product.isArchived ??
         product.is_archived ??
-        product.archived_at,
+        product.archived_at ??
+        (product.product_is_active === false),
     ),
   };
 }
@@ -147,6 +158,7 @@ export function normalizeBatch(batch) {
   const productId =
     batch?.productId ??
     batch?.product_id ??
+    batch?.batch_product ??
     relatedProduct?.id ??
     relatedProduct?._id ??
     batch?.product;

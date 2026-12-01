@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import StatusBadge from "../../components/StatusBadge";
-import { getOrders } from "../../services/orderService";
-import { DEMO_MODE } from "../../services/dataMode";
-import useDemoDataVersion from "../../services/useDemoDataVersion";
-import RoleRouteGuard from "../../components/RoleRouteGuard";
-import { getAccessToken } from "../../services/authService";
+import StatusBadge from "../../../components/StatusBadge";
+import { getOrders } from "../../../services/orderService";
+import { DEMO_MODE } from "../../../services/dataMode";
+import useDemoDataVersion from "../../../services/useDemoDataVersion";
+import RoleRouteGuard from "../../../components/RoleRouteGuard";
+import { getAccessToken } from "../../../services/authService";
 
 function OrdersPageContent() {
   const [orders, setOrders] = useState([]);
