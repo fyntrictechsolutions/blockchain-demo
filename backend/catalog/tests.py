@@ -57,16 +57,16 @@ class PublicCatalogApiTests(TestCase):
         response = self.client.get("/api/passport/PM-2026-004/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["batch"]["batch_code"], "PM-2026-004")
-        self.assertEqual(response.data["batch"]["product_name"], "TMT steel bar")
-        self.assertEqual(response.data["batch"]["steel_grade"], "Fe 500")
-        self.assertEqual(response.data["batch"]["quantity"], "12.50")
+        self.assertEqual(response.data["batch_code"], "PM-2026-004")
+        self.assertEqual(response.data["product"]["name"], "TMT steel bar")
+        self.assertEqual(response.data["product"]["grade"], "Fe 500")
+        self.assertEqual(response.data["quantity"], Decimal("12.50"))
         self.assertEqual(
-            response.data["batch"]["current_holder"],
+            response.data["current_holder"],
             "Test Steel Manufacturer",
         )
-        self.assertNotIn("transaction_hash", response.data["batch"])
-        self.assertNotIn("custody_timeline", response.data)
+        self.assertIsNone(response.data["certificate"])
+        self.assertEqual(response.data["timeline"], [])
 
     def test_missing_public_passport_returns_not_found(self):
         response = self.client.get("/api/passport/unknown-batch/")
