@@ -4,6 +4,7 @@
 !.env.example
 *.pem
 *.key
+venv_old
  
 # --- Python ---
 __pycache__/
