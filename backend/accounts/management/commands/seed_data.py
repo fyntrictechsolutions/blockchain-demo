@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from accounts.models import Company
+from accounts.models import Company, User
 from catalog.models import Product
 
 
@@ -67,6 +67,41 @@ class Command(BaseCommand):
                     "product_is_active": True,
                 }
             )
+
+        manufacturer_user, _ = User.objects.get_or_create(
+            username='manufacturer',
+            defaults={
+                'email': 'manufacturer@proofmesh.local',
+                'role': User.Role.MANUFACTURER,
+                'company': manufacturer,
+            },
+        )
+        manufacturer_user.set_password('Demo@123456')
+        manufacturer_user.save()
+
+        buyer_user, _ = User.objects.get_or_create(
+            username='buyer',
+            defaults={
+                'email': 'buyer@proofmesh.local',
+                'role': User.Role.BUYER,
+                'company': buyer,
+            },
+        )
+        buyer_user.set_password('Demo@123456')
+        buyer_user.save()
+
+        owner_user, _ = User.objects.get_or_create(
+            username='admin',
+            defaults={
+                'email': 'admin@proofmesh.local',
+                'role': User.Role.MANUFACTURER,
+                'is_staff': True,
+                'is_superuser': True,
+                'company': manufacturer,
+            },
+        )
+        owner_user.set_password('Demo@123456')
+        owner_user.save()
 
         self.stdout.write(
             self.style.SUCCESS(

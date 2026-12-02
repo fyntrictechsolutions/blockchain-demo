@@ -47,7 +47,7 @@ function OrdersPageContent() {
               <h3 className="font-bold">
                 Order #{order.orderId || order.id || order._id || index + 1}
               </h3>
-              <StatusBadge status={order.status || "placed"} />
+              <StatusBadge status={(order.status || order.order_status || "placed").toLowerCase()} />
             </div>
             <p className="muted mt-2 text-sm">
               Order date:{" "}

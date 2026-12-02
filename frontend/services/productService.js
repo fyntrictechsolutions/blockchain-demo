@@ -244,3 +244,15 @@ export const registerBatch = (formData, token) =>
     body: formData,
     token,
   });
+
+export const tamperTestCertificate = (batchCode, file, token) => {
+  if (DEMO_MODE) {
+    throw new Error("Use the demo tamper function in demo mode.");
+  }
+  const formData = new FormData();
+  formData.append("certificate", file);
+  return apiRequest(
+    `/api/batches/${encodeURIComponent(batchCode)}/tamper-test-certificate/`,
+    { method: "POST", body: formData, token },
+  );
+};

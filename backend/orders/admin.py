@@ -1,6 +1,5 @@
-from django.contrib import admin
-from .models import Order,OrderItem
+from config.admin_site import manufacturer_admin_site
+from .models import Order, OrderItem
 
-# Register your models here.
-admin.site.register(Order)
-admin.site.register(OrderItem)
+manufacturer_admin_site.register(Order)
+manufacturer_admin_site.register(OrderItem)

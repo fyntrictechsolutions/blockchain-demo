@@ -1,5 +1,5 @@
 
-from django.contrib import admin
+from config.admin_site import manufacturer_admin_site
 from .models import ChainTx
 
-admin.site.register(ChainTx)
+manufacturer_admin_site.register(ChainTx)

@@ -1,6 +1,6 @@
 
-from django.contrib import admin
+from config.admin_site import manufacturer_admin_site
 from .models import User, Company
 
-admin.site.register(User)
-admin.site.register(Company)
+manufacturer_admin_site.register(User)
+manufacturer_admin_site.register(Company)

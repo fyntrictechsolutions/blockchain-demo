@@ -120,7 +120,7 @@ export default function ProductDetailsPage() {
             />
           </div>
 
-          {role !== "admin" ? (
+          {role === "buyer" ? (
             <button
               className="btn-primary mt-5"
               disabled={!selectedGrade}
@@ -139,9 +139,13 @@ export default function ProductDetailsPage() {
             >
               Add selected grade to cart
             </button>
-          ) : (
-            <Link href="/admin/products" className="btn-primary mt-5 inline-flex">
+          ) : role === "manufacturer" ? (
+            <Link href="/manufacturer/products" className="btn-primary mt-5 inline-flex">
               Manage products
+            </Link>
+          ) : (
+            <Link href="/login" className="btn-primary mt-5 inline-flex">
+              Login to purchase
             </Link>
           )}
         </div>

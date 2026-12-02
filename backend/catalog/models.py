@@ -63,6 +63,7 @@ class Batch(models.Model):
         null=True,
         blank=True
     )
+    batch_is_test = models.BooleanField(default=False)
 
     batch_created_at = models.DateTimeField(auto_now_add=True)
     batch_updated_at = models.DateTimeField(auto_now=True)

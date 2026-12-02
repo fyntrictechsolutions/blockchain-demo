@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import AdminToast from "../admin/components/AdminToast";
+import AdminToast from "../manufacturer/components/AdminToast";
 import { loginUser, saveAuthSession } from "../../services/authService";
 
 export default function LoginPage() {
@@ -23,7 +23,7 @@ export default function LoginPage() {
         password: form.password,
       });
       const user = saveAuthSession(data);
-      router.replace(user.role === "admin" ? "/admin" : "/buyer");
+      router.replace(user.role === "manufacturer" ? "/manufacturer" : "/buyer");
     } catch (requestError) {
       setError(requestError.message);
     } finally {

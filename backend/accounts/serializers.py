@@ -1,4 +1,5 @@
 import os
+import re
 
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.tokens import default_token_generator
@@ -14,6 +15,7 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User, Company, PhoneOTP
+from .permissions import is_manufacturer_owner
 
 MAX_OTP_ATTEMPTS = 5
 
@@ -24,45 +26,115 @@ def clean_phone(value):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
+    company_name = serializers.CharField(required=False, allow_blank=True)
     phone_number = serializers.CharField(
         max_length=20,
         required=True,
         allow_null=False,
         allow_blank=False
     )
-    company = serializers.PrimaryKeyRelatedField(
-        queryset=Company.objects.all(),
-        #Company name while registering is mandatory for buyer so required=True
-        required=True,
-        allow_null=False,
-    )
-
     class Meta:
         model = User
-        fields = ['username', 'password', 'email', 'phone_number', 'role', 'company']
+        fields = ['username', 'password', 'email', 'phone_number', 'role', 'company_name']
 
     def validate_phone_number(self, value):
         value = clean_phone(value)
         if not value:
             raise serializers.ValidationError('Phone number is required')
+        if not re.fullmatch(r'\+?[0-9().-]+', value):
+            raise serializers.ValidationError(
+                'Enter a valid phone number using digits and standard phone punctuation.'
+            )
+        digits = re.sub(r'\D', '', value)
+        if not 7 <= len(digits) <= 15:
+            raise serializers.ValidationError(
+                'Phone number must contain between 7 and 15 digits.'
+            )
         if User.objects.filter(phone_number=value).exists():
             raise serializers.ValidationError('This phone number is already registered.')
         return value
 
     def validate_role(self, value):
-        if value!= User.Role.BUYER:
-            raise serializers.ValidationError('Only buyer accounts can be created through registration.')
+        if value not in (User.Role.BUYER, User.Role.MANUFACTURER):
+            raise serializers.ValidationError(
+                'Only buyer or manufacturer accounts can be created through public registration. '
+                'Manufacturer owner accounts must be provisioned securely.'
+            )
         return value
 
+    def validate(self, attrs):
+        role = attrs.get('role')
+        company_name = attrs.get('company_name', '').strip()
+        if not company_name:
+            raise serializers.ValidationError({'company_name': 'Company name is required.'})
+        return attrs
+
     def create(self, validated_data):
+        company_name = validated_data.pop('company_name', '').strip()
+        role = validated_data['role']
+        company_type = (
+            Company.CompanyType.MANUFACTURER
+            if role == User.Role.MANUFACTURER
+            else Company.CompanyType.BUYER
+        )
+        company = Company.objects.create(
+            company_name=company_name,
+            company_type=company_type,
+        )
+        validated_data['company'] = company
         return User.objects.create_user(**validated_data)
 
 
 class UserSerializer(serializers.ModelSerializer):
+    is_owner = serializers.SerializerMethodField()
+    company_name = serializers.CharField(
+        source='company.company_name',
+        read_only=True,
+        default='',
+    )
+
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'role', 'company']
+        fields = [
+            'id',
+            'username',
+            'email',
+            'role',
+            'company',
+            'company_name',
+            'is_owner',
+        ]
         read_only_fields = fields
+
+    def get_is_owner(self, user):
+        return is_manufacturer_owner(user)
+
+
+class UserDirectorySerializer(serializers.ModelSerializer):
+    company_name = serializers.CharField(source='company.company_name', read_only=True, default='')
+    can_manage = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            'id',
+            'username',
+            'email',
+            'role',
+            'company_name',
+            'is_active',
+            'can_manage',
+        ]
+        read_only_fields = fields
+
+    def get_can_manage(self, user):
+        return not user.is_staff and not user.is_superuser
+
+
+class UserStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['is_active']
 
 
 class EmailOrUsernameTokenSerializer(TokenObtainPairSerializer):
@@ -72,7 +144,11 @@ class EmailOrUsernameTokenSerializer(TokenObtainPairSerializer):
             user = User.objects.filter(email__iexact=identifier).first()
             if user:
                 attrs[self.username_field] = user.get_username()
-        return super().validate(attrs)
+        data = super().validate(attrs)
+        data['user'] = UserSerializer(self.user).data
+        data['access'] = data['access']
+        data['refresh'] = data['refresh']
+        return data
 
 
 class ForgotPasswordSerializer(serializers.Serializer):

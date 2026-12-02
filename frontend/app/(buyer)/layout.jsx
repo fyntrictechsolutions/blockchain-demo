@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  UserRound,
 } from "lucide-react";
 import { logoutUser } from "../../services/authService";
 import useAuth from "../../services/useAuth";
@@ -28,6 +29,7 @@ const menuGroups = [
       { name: "Shop Steel", href: "/shop", icon: ShoppingBag },
       { name: "My Orders", href: "/orders", icon: Package },
       { name: "My Cart", href: "/cart", icon: ShoppingCart },
+      { name: "Profile", href: "/profile", icon: UserRound },
     ],
   },
   {
@@ -45,6 +47,7 @@ function getSectionTitle(pathname) {
   if (pathname === "/shop" || pathname.startsWith("/shop/")) return "Shop Steel";
   if (pathname === "/orders" || pathname.startsWith("/orders/")) return "My Orders";
   if (pathname === "/cart" || pathname.startsWith("/cart/")) return "My Cart";
+  if (pathname === "/profile" || pathname.startsWith("/profile/")) return "Profile";
   if (pathname === "/passport") return "Verify Passport";
   if (pathname.startsWith("/passport/")) return "Steel Passport";
   if (pathname === "/scan-qr") return "Scan QR";

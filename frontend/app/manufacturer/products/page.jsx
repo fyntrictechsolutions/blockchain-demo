@@ -13,6 +13,7 @@ import {
   updateProduct,
 } from "../../../services/productService";
 import { getAccessToken } from "../../../services/authService";
+import { DEMO_MODE } from "../../../services/dataMode";
 
 const emptyProduct = {
   name: "",
@@ -104,6 +105,14 @@ export default function AdminProductsPage() {
       setToast({ message: "Enter a grade before adding it.", type: "error" });
       return;
     }
+    if (!DEMO_MODE && form.availableGrades.length > 0) {
+      setToast({
+        message:
+          "The product API stores one grade per product. Create a separate product for each grade.",
+        type: "error",
+      });
+      return;
+    }
     if (
       form.availableGrades.some(
         (item) => item.toLowerCase() === grade.toLowerCase(),
@@ -133,6 +142,22 @@ export default function AdminProductsPage() {
       });
       return;
     }
+    if (!DEMO_MODE && form.availableGrades.length > 1) {
+      setToast({
+        message:
+          "The product API stores one grade per product. Create a separate product for each grade.",
+        type: "error",
+      });
+      return;
+    }
+    const pricePerTonne = Number(form.pricePerTonne);
+    if (!Number.isFinite(pricePerTonne) || pricePerTonne <= 0) {
+      setToast({
+        message: "Enter a valid price per tonne greater than zero.",
+        type: "error",
+      });
+      return;
+    }
     setSaving(true);
     dismissToast();
 
@@ -142,14 +167,10 @@ export default function AdminProductsPage() {
 
       const created = await createProduct(
         {
-          name: form.name.trim(),
-          steel_brand: form.steelBrand.trim(),
-          available_grades: form.availableGrades.map((grade) => ({
-            grade,
-            is_active: true,
-          })),
-          description: form.description.trim(),
-          price_per_tonne: Number(form.pricePerTonne),
+          product_name: form.name.trim(),
+          product_grade: form.availableGrades[0],
+          product_price_per_tonne: pricePerTonne,
+          product_description: form.description.trim(),
         },
         token,
       );
@@ -487,7 +508,9 @@ export default function AdminProductsPage() {
                 ))}
                 {!form.availableGrades.length && (
                   <span className="text-xs text-gray-500">
-                    Add one or more grades before saving.
+                    {DEMO_MODE
+                      ? "Add one or more grades before saving."
+                      : "Add one grade; the catalog API stores one grade per product."}
                   </span>
                 )}
               </div>

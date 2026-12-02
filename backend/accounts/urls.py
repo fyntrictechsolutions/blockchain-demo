@@ -5,6 +5,8 @@ from .views import (
     RegisterView,
     LoginView,
     MeView,
+    UserDirectoryView,
+    UserStatusUpdateView,
     ForgotPasswordView,
     ResetPasswordView,
     ChangePasswordView,
@@ -21,6 +23,8 @@ urlpatterns = [
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     # GET http://127.0.0.1:8000/api/auth/me/  (needs login token)
     path('me/', MeView.as_view(), name='me'),
+    path('users/', UserDirectoryView.as_view(), name='user-directory'),
+    path('users/<int:pk>/status/', UserStatusUpdateView.as_view(), name='user-status'),
     #  POST http://127.0.0.1:8000/api/auth/forgot-password/
     path('forgot-password/', ForgotPasswordView.as_view(), name='forgot_password'),
     # POST http://127.0.0.1:8000/api/auth/reset-password/

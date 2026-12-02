@@ -579,7 +579,7 @@ export default function HomePage() {
                 number: "01",
                 icon: Boxes,
                 title: "Manufacturer registers a batch",
-                text: "Batch information and the quality certificate PDF are submitted through the existing registration workflow. Currently, registration requires the backend admin role; separate manufacturer sign-in is not implemented.",
+                text: "Manufacturers register batches with a quality certificate PDF. Public visitors can browse products and verify batch passports without an account.",
               },
               {
                 number: "02",

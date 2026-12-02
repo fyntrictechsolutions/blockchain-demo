@@ -240,11 +240,10 @@ export default function AdminBatchesPage() {
     }
 
     const payload = new FormData();
-    payload.append("product", selectedProduct.id);
-    payload.append("grade", selectedGrade.name);
+    payload.append("batch_product", selectedProduct.id);
     payload.append("batch_code", batchCode);
-    payload.append("manufacturing_date", form.manufacturingDate);
-    payload.append("quantity", form.quantity);
+    payload.append("batch_manufacturing_date", form.manufacturingDate);
+    payload.append("batch_quantity", form.quantity);
     payload.append("certificate", certificateFile);
 
     setSaving(true);
@@ -360,7 +359,7 @@ export default function AdminBatchesPage() {
                 : "No products available. Please add a product first."}
             </p>
             <Link
-              href="/admin/products"
+              href="/manufacturer/products"
               className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"
             >
               Add Product

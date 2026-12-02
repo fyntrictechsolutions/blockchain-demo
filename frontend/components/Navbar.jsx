@@ -25,8 +25,8 @@ export default function Navbar() {
     ["How It Works", "/#how-it-works"],
   ];
   const dashboardLink =
-    isAuthenticated && role === "admin"
-      ? ["Admin Dashboard", "/admin"]
+    isAuthenticated && role === "manufacturer"
+      ? ["Manufacturer Dashboard", "/manufacturer"]
       : isAuthenticated && role === "buyer"
         ? ["Buyer Dashboard", "/buyer"]
         : null;
@@ -95,7 +95,7 @@ export default function Navbar() {
         </nav>
 
         <div className="flex items-center gap-3">
-          {(!isAuthenticated || role !== "admin") && (
+          {isAuthenticated && role === "buyer" && (
             <Link
               href="/cart"
               aria-label="Shopping cart"

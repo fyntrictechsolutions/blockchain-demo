@@ -15,9 +15,12 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import User, PhoneOTP
+from .permissions import IsManufacturerOwner
 from .serializers import (
     RegisterSerializer,
     UserSerializer,
+    UserDirectorySerializer,
+    UserStatusSerializer,
     EmailOrUsernameTokenSerializer,
     ForgotPasswordSerializer,
     ResetPasswordSerializer,
@@ -65,6 +68,19 @@ class MeView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class UserDirectoryView(generics.ListAPIView):
+    serializer_class = UserDirectorySerializer
+    permission_classes = [IsManufacturerOwner]
+    queryset = User.objects.select_related('company').order_by('id')
+
+
+class UserStatusUpdateView(generics.UpdateAPIView):
+    serializer_class = UserStatusSerializer
+    permission_classes = [IsManufacturerOwner]
+    queryset = User.objects.filter(is_staff=False, is_superuser=False)
+    http_method_names = ['patch', 'options', 'head']
 
 
 class ForgotPasswordView(generics.GenericAPIView):

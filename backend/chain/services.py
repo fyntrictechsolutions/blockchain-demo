@@ -1,6 +1,8 @@
 import hashlib
+import json
 import os
-import uuid
+import time
+
 try:
     from web3 import Web3
 except ImportError:
@@ -16,18 +18,89 @@ def hash_file(uploaded_file):
     return "0x" + sha256.hexdigest()
 
 
-def register_batch_on_chain(batch_code: str, doc_hash: str) -> str:
+def _get_live_config():
     rpc_url = os.getenv("SEPOLIA_RPC_URL")
     private_key = os.getenv("PLATFORM_WALLET_PRIVATE_KEY")
     contract_address = os.getenv("CONTRACT_ADDRESS")
+    abi_json = os.getenv("CONTRACT_ABI_JSON")
+    missing = [
+        name for name, value in (
+            ("SEPOLIA_RPC_URL", rpc_url),
+            ("PLATFORM_WALLET_PRIVATE_KEY", private_key),
+            ("CONTRACT_ADDRESS", contract_address),
+            ("CONTRACT_ABI_JSON", abi_json),
+        ) if not value
+    ]
+    if missing:
+        raise RuntimeError("Blockchain configuration is incomplete. Missing: " + ", ".join(missing))
+    if Web3 is None:
+        raise RuntimeError("The web3 package is not installed.")
 
-    if rpc_url and private_key and contract_address:
-        w3 = Web3(Web3.HTTPProvider(rpc_url))
-        account = w3.eth.account.from_key(private_key)
-        # Live smart contract call will be placed here once ABI is added
-        pass
+    try:
+        abi = json.loads(abi_json)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("CONTRACT_ABI_JSON is not valid JSON.") from exc
+    if not isinstance(abi, list):
+        raise RuntimeError("CONTRACT_ABI_JSON must contain a JSON ABI array.")
 
-    mock_tx_hash = "0x" + uuid.uuid4().hex + uuid.uuid4().hex
-    print(f"[BLOCKCHAIN DEV] Registered batch '{batch_code}' with doc_hash '{doc_hash}'")
-    print(f"[BLOCKCHAIN DEV] Generated Transaction Hash: {mock_tx_hash}")
-    return mock_tx_hash
+    w3 = Web3(Web3.HTTPProvider(rpc_url))
+    if not w3.is_address(contract_address):
+        raise RuntimeError("CONTRACT_ADDRESS is not a valid Ethereum address.")
+    if w3.eth.chain_id != 11155111:
+        raise RuntimeError(f"RPC is connected to chain ID {w3.eth.chain_id}; expected Sepolia chain ID 11155111.")
+
+    account = w3.eth.account.from_key(private_key)
+    contract = w3.eth.contract(address=w3.to_checksum_address(contract_address), abi=abi)
+    return w3, account, contract
+
+
+def register_batch_on_chain(batch_code: str, doc_hash: str) -> str:
+    w3, account, contract = _get_live_config()
+    if not hasattr(contract.functions, "registerBatch"):
+        raise RuntimeError("The configured ABI has no registerBatch function.")
+
+    function = contract.functions.registerBatch(batch_code, w3.to_bytes(hexstr=doc_hash))
+    tx = function.build_transaction({
+        "from": account.address,
+        "nonce": w3.eth.get_transaction_count(account.address),
+    })
+    tx["gas"] = w3.eth.estimate_gas(tx)
+    signed = w3.eth.account.sign_transaction(tx, account.key)
+    tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
+    return tx_hash.hex()
+
+
+def transfer_custody_on_chain(batch_code: str, to_company: str) -> str:
+    w3, account, contract = _get_live_config()
+    if not hasattr(contract.functions, "transferCustody"):
+        raise RuntimeError("The configured ABI has no transferCustody function.")
+
+    function = contract.functions.transferCustody(batch_code, to_company)
+    tx = function.build_transaction({
+        "from": account.address,
+        "nonce": w3.eth.get_transaction_count(account.address),
+    })
+    tx["gas"] = w3.eth.estimate_gas(tx)
+    signed = w3.eth.account.sign_transaction(tx, account.key)
+    tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
+    return tx_hash.hex()
+
+
+def check_transaction_receipt(tx_hash: str):
+    w3, _account, _contract = _get_live_config()
+    try:
+        receipt = w3.eth.get_transaction_receipt(tx_hash)
+    except Exception:
+        return {"status": "PENDING", "block_number": None}
+    if getattr(receipt, "status", None) == 1:
+        return {"status": "CONFIRMED", "block_number": receipt.blockNumber}
+    return {"status": "FAILED", "block_number": receipt.blockNumber}
+
+
+def wait_for_transaction_receipt(tx_hash: str, attempts: int = 20, delay: float = 1.0):
+    for _ in range(attempts):
+        receipt = check_transaction_receipt(tx_hash)
+        if receipt["status"] != "PENDING":
+            return receipt
+        time.sleep(delay)
+    return {"status": "PENDING", "block_number": None}

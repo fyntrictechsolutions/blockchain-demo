@@ -3,8 +3,9 @@
 
 import Link from "next/link";
 import { getCartKey, useCart } from "../../../context/CartContext";
+import RoleRouteGuard from "../../../components/RoleRouteGuard";
 
-export default function CartPage() {
+function CartPageContent() {
   const { cartItems, updateQuantity, removeFromCart, total } = useCart();
 
   return (
@@ -78,5 +79,13 @@ export default function CartPage() {
         </div>
       )}
     </section>
+  );
+}
+
+export default function CartPage() {
+  return (
+    <RoleRouteGuard allowedRoles={["buyer"]}>
+      <CartPageContent />
+    </RoleRouteGuard>
   );
 }

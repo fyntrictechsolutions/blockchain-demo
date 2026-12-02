@@ -21,6 +21,7 @@ function normalizeOrder(order) {
     id: String(id ?? ""),
     orderId: order.order_id || order.orderCode || order.code || id || "—",
     buyer:
+      order.buyer_company_name ||
       order.buyer_name ||
       order.buyer?.company ||
       order.buyer?.name ||
@@ -30,10 +31,11 @@ function normalizeOrder(order) {
       order.batch_code ||
       order.batch?.batch_code ||
       order.batch?.batchCode ||
-      order.items?.map((item) => item.productName).filter(Boolean).join(", ") ||
+      order.items?.map((item) => item.batch_code).filter(Boolean).join(", ") ||
       order.batch ||
       "—",
-    status: String(order.status || "unknown").toLowerCase(),
+    status: String(order.status || order.order_status || "unknown").toLowerCase(),
+    canDeliver: order.can_deliver === true,
   };
 }
 
@@ -73,11 +75,11 @@ export function AdminOrdersProvider({ children }) {
   const deliveryInProgress = useRef(new Set());
   const dataVersion = useDemoDataVersion();
   const { token, role, isAuthenticated, ready } = useAuth();
-  const isAdmin = ready && isAuthenticated && role === "admin";
+  const isManufacturer = ready && isAuthenticated && role === "manufacturer";
 
   useEffect(() => {
     let active = true;
-    if (!ready || !isAdmin) return undefined;
+    if (!ready || !isManufacturer) return undefined;
 
     Promise.resolve()
       .then(() => {
@@ -100,7 +102,7 @@ export function AdminOrdersProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [dataVersion, isAdmin, ready, token]);
+  }, [dataVersion, isManufacturer, ready, token]);
 
   const showMessage = (text, type = "info") => {
     setMessage(text);
@@ -109,12 +111,16 @@ export function AdminOrdersProvider({ children }) {
   const dismissMessage = () => showMessage("");
 
   const markDelivered = async (orderId) => {
-    if (!isAdmin) {
-      showMessage("Admin access is required for delivery actions.", "error");
+    if (!isManufacturer) {
+      showMessage("Manufacturer access is required for delivery actions.", "error");
       return;
     }
     const order = orders.find((item) => item.id === String(orderId));
-    if (!order || !["placed", "paid", "ready_for_delivery"].includes(order.status)) {
+    if (
+      !order ||
+      !order.canDeliver ||
+      !["placed", "paid", "ready_for_delivery"].includes(order.status)
+    ) {
       showMessage("This order is not eligible for delivery.", "error");
       return;
     }
@@ -236,7 +242,7 @@ export function AdminPageHeader({ title, description }) {
   return (
     <div className="mb-8">
       <p className="text-sm font-semibold text-blue-600">
-        PROOFMESH MART / ADMIN
+        PROOFMESH MART / MANUFACTURER
       </p>
       <h1 className="mt-2 text-3xl font-bold text-gray-900">{title}</h1>
       <p className="mt-2 text-gray-500">{description}</p>
@@ -299,7 +305,8 @@ export function OrdersTable({
                 </span>
               </td>
               <td className="p-3">
-                {["placed", "paid", "ready_for_delivery"].includes(order.status) ? (
+                {order.canDeliver &&
+                ["placed", "paid", "ready_for_delivery"].includes(order.status) ? (
                   <button
                     type="button"
                     onClick={() => markDelivered(order.id)}
