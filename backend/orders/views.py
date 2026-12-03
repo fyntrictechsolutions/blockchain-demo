@@ -1,4 +1,3 @@
-
 from django.db import transaction
 
 from rest_framework import generics, status
@@ -38,10 +37,11 @@ def send_custody_tx(chain_tx, order):
     """
 
     try:
+        # The contract takes fromParty and toParty as strings (company IDs)
         tx_hash = transfer_custody_on_chain(
             chain_tx.chain_tx_batch.batch_code,
-            chain_tx.chain_tx_from_company.company_id,
-            chain_tx.chain_tx_to_company.company_id,
+            str(chain_tx.chain_tx_from_company.company_id),
+            str(chain_tx.chain_tx_to_company.company_id),
             order.order_id,
         )
 

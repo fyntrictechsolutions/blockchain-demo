@@ -1,4 +1,3 @@
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -10,6 +9,13 @@ from catalog.models import Batch
 
 
 ETHERSCAN_TX_URL = "https://sepolia.etherscan.io/tx/"
+
+
+def with_0x(value):
+    # The database stores the hash without 0x, the blockchain uses it with 0x
+    if value and not value.startswith('0x'):
+        return '0x' + value
+    return value
 
 
 class PassportView(APIView):
@@ -37,7 +43,7 @@ class PassportView(APIView):
             documents.append({
                 'type': doc.document_type,
                 'file_url': request.build_absolute_uri(doc.document_file.url),
-                'sha256': doc.document_sha256,
+                'sha256': with_0x(doc.document_sha256),
                 'uploaded_at': doc.document_uploaded_at,
             })
 
@@ -109,7 +115,11 @@ class TransactionStatusView(APIView):
             })
 
         # Check the latest transaction status from blockchain
-        receipt = check_transaction_receipt(tx_hash)
+        try:
+            receipt = check_transaction_receipt(tx_hash)
+        except RuntimeError as exc:
+            # Blockchain settings are missing or wrong
+            return Response({'detail': str(exc)}, status=503)
 
         chain_tx.chain_tx_status = receipt['status']
         chain_tx.chain_tx_block_number = receipt['block_number']

@@ -1,4 +1,3 @@
-
 from django.urls import path
 from .views import PassportView, TransactionStatusView
 
@@ -8,9 +7,16 @@ urlpatterns = [
         PassportView.as_view(),
         name='passport'
     ),
+    # Path from the project plan PDF: GET /api/chain/tx/<hash>/
+    path(
+        'chain/tx/<str:tx_hash>/',
+        TransactionStatusView.as_view(),
+        name='transaction-status'
+    ),
+    # Old path, kept so nothing that already uses it breaks
     path(
         'tx/<str:tx_hash>/',
         TransactionStatusView.as_view(),
-        name='transaction-status'
+        name='transaction-status-short'
     ),
 ]

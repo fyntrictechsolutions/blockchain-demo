@@ -12,6 +12,19 @@ class IsManufacturer(BasePermission):
         )
 
 
+class IsAdmin(BasePermission):
+    # Admin role or Django staff (used for the demo tamper action)
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and (
+                request.user.role == User.Role.ADMIN
+                or request.user.is_staff
+            )
+        )
+
+
 class IsManufacturerOrReadOnly(BasePermission):
     def has_permission(self, request, view):
         if request.method in SAFE_METHODS:
