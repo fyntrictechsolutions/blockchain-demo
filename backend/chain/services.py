@@ -113,10 +113,11 @@ def register_batch_on_chain(batch_code: str, doc_hash: str) -> str:
     return w3.to_hex(tx_hash)
 
 
-def transfer_custody_on_chain(batch_code: str, to_company: str) -> str:
+def transfer_custody_on_chain(batch_code: str, from_party: str, to_party: str, order_id: int) -> str:
+    # The contract function is transferCustody(batchCode, fromParty, toParty, orderId)
     if _is_mock_mode():
         mock_tx_hash = _make_mock_tx_hash()
-        print(f"[BLOCKCHAIN DEV] Transferred custody of '{batch_code}' to '{to_company}'")
+        print(f"[BLOCKCHAIN DEV] Transferred custody of '{batch_code}' from '{from_party}' to '{to_party}' (order {order_id})")
         print(f"[BLOCKCHAIN DEV] Generated Transaction Hash: {mock_tx_hash}")
         return mock_tx_hash
 
@@ -124,7 +125,7 @@ def transfer_custody_on_chain(batch_code: str, to_company: str) -> str:
     if not hasattr(contract.functions, "transferCustody"):
         raise RuntimeError("The configured ABI has no transferCustody function.")
 
-    function = contract.functions.transferCustody(batch_code, to_company)
+    function = contract.functions.transferCustody(batch_code, from_party, to_party, int(order_id))
     tx = function.build_transaction({
         "from": account.address,
         "nonce": w3.eth.get_transaction_count(account.address),

@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from .models import Order
 from .serializers import OrderCreateSerializer, OrderReadSerializer
 from chain.models import ChainTx
+from chain.services import transfer_custody_on_chain, wait_for_transaction_receipt
 from accounts.models import User
 
 
@@ -17,6 +18,29 @@ class IsAdminUserRole(BasePermission):
             and request.user.is_authenticated
             and (request.user.role == User.Role.ADMIN or request.user.is_staff)
         )
+
+
+def send_custody_tx(chain_tx, order):
+    # Sends the custody transfer to the blockchain and updates the ChainTx row.
+    # Any error here makes the row FAILED, but the order stays delivered.
+    try:
+        tx_hash = transfer_custody_on_chain(
+            chain_tx.chain_tx_batch.batch_code,
+            chain_tx.chain_tx_from_company.company_name,
+            chain_tx.chain_tx_to_company.company_name,
+            order.order_id,
+        )
+        chain_tx.chain_tx_hash = tx_hash
+        chain_tx.save(update_fields=['chain_tx_hash'])
+
+        receipt = wait_for_transaction_receipt(tx_hash)
+        chain_tx.chain_tx_status = receipt['status']
+        chain_tx.chain_tx_block_number = receipt['block_number']
+    except Exception as exc:
+        print(f"[BLOCKCHAIN] Custody transfer failed for order {order.order_id}: {exc}")
+        chain_tx.chain_tx_status = ChainTx.TransactionStatus.FAILED
+
+    chain_tx.save(update_fields=['chain_tx_status', 'chain_tx_block_number'])
 
 
 class OrderListCreateView(generics.ListCreateAPIView):
@@ -59,6 +83,9 @@ class OrderDeliverView(APIView):
         if order.order_status == Order.OrderStatus.DELIVERED:
             return Response({'detail': 'Order is already delivered.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        chain_txs = []
+
+        # 1) Database work: all or nothing
         with transaction.atomic():
             order.order_status = Order.OrderStatus.DELIVERED
             order.save(update_fields=['order_status', 'order_updated_at'])
@@ -71,7 +98,7 @@ class OrderDeliverView(APIView):
                 batch.batch_current_holder = to_company
                 batch.save(update_fields=['batch_current_holder', 'batch_updated_at'])
 
-                ChainTx.objects.create(
+                chain_tx = ChainTx.objects.create(
                     chain_tx_kind=ChainTx.TransactionType.TRANSFER_CUSTODY,
                     chain_tx_batch=batch,
                     chain_tx_order=order,
@@ -79,5 +106,10 @@ class OrderDeliverView(APIView):
                     chain_tx_to_company=to_company,
                     chain_tx_status=ChainTx.TransactionStatus.PENDING,
                 )
+                chain_txs.append(chain_tx)
+
+        # 2) Blockchain work: after the database is saved
+        for chain_tx in chain_txs:
+            send_custody_tx(chain_tx, order)
 
         return Response(OrderReadSerializer(order).data, status=status.HTTP_200_OK)
