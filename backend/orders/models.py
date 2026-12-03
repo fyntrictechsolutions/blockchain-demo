@@ -10,6 +10,7 @@ class Order(models.Model):
     class OrderStatus(models.TextChoices):
         PLACED = 'PLACED', 'Placed'
         DELIVERED = 'DELIVERED', 'Delivered'
+        CANCELLED = 'CANCELLED', 'Cancelled'
 
     order_id = models.AutoField(primary_key=True)
 
@@ -38,6 +39,8 @@ class Order(models.Model):
         return f"Order {self.order_id}"
 
 
+    
+
 class OrderItem(models.Model):
 
     order_item_id = models.AutoField(primary_key=True)
@@ -61,3 +64,5 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"Order {self.order_item_order_id} - {self.order_item_batch.batch_code}"
+
+    

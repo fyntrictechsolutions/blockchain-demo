@@ -3,6 +3,7 @@ from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from catalog.models import Batch
 
 from .models import Order
 from .serializers import OrderCreateSerializer, OrderReadSerializer
@@ -113,3 +114,73 @@ class OrderDeliverView(APIView):
             send_custody_tx(chain_tx, order)
 
         return Response(OrderReadSerializer(order).data, status=status.HTTP_200_OK)
+
+
+
+class OrderCancelView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+
+        with transaction.atomic():
+
+            try:
+                order = Order.objects.select_for_update().get(pk=pk)
+            except Order.DoesNotExist:
+                return Response(
+                    {'detail': 'Order not found.'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            # Only the buyer who placed the order can cancel it
+            if order.order_placed_by_id != request.user.id:
+                return Response(
+                    {'detail': 'You cannot cancel this order.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Only PLACED orders can be cancelled
+            if order.order_status != Order.OrderStatus.PLACED:
+                return Response(
+                    {'detail': 'Only placed orders can be cancelled.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            items = list(
+                order.items.all().order_by('order_item_batch_id')
+            )
+
+            batch_ids = [
+                item.order_item_batch_id for item in items
+            ]
+
+            batches = {
+                batch.pk: batch
+                for batch in Batch.objects.select_for_update()
+                .filter(pk__in=batch_ids)
+                .order_by('pk')
+            }
+
+            # Restore stock
+            for item in items:
+                batch = batches[item.order_item_batch_id]
+
+                batch.batch_quantity += item.order_item_quantity
+
+                batch.save(update_fields=[
+                    'batch_quantity',
+                    'batch_updated_at'
+                ])
+
+            # Update order status
+            order.order_status = Order.OrderStatus.CANCELLED
+
+            order.save(update_fields=[
+                'order_status',
+                'order_updated_at'
+            ])
+
+        return Response(
+            OrderReadSerializer(order).data,
+            status=status.HTTP_200_OK
+        )
