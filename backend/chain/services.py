@@ -3,18 +3,21 @@ import json
 import os
 import time
 import uuid
+from pathlib import Path
 
 try:
     from web3 import Web3
 except ImportError:
     Web3 = None
 
+# ABI file location: chain/abi/MaterialPassport.json
+ABI_PATH = Path(__file__).resolve().parent / "abi" / "MaterialPassport.json"
 
+# Mock mode is used only when NONE of these values are set in .env
 LIVE_ENV_NAMES = (
     "SEPOLIA_RPC_URL",
     "PLATFORM_WALLET_PRIVATE_KEY",
     "CONTRACT_ADDRESS",
-    "CONTRACT_ABI_JSON",
 )
 
 
@@ -28,8 +31,7 @@ def hash_file(uploaded_file):
 
 
 def _is_mock_mode():
-    # Mock mode only when NONE of the blockchain values are set.
-    # If some are set and some are missing, we stay in live mode
+    # If some values are set and some are missing, we stay in live mode
     # so that _get_live_config() shows the missing names.
     return not any(os.getenv(name) for name in LIVE_ENV_NAMES)
 
@@ -38,17 +40,37 @@ def _make_mock_tx_hash():
     return "0x" + uuid.uuid4().hex + uuid.uuid4().hex
 
 
+def _load_abi():
+    # 1) CONTRACT_ABI_JSON in .env (if set), 2) otherwise the ABI file
+    abi_json = os.getenv("CONTRACT_ABI_JSON")
+    if abi_json:
+        try:
+            abi = json.loads(abi_json)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("CONTRACT_ABI_JSON is not valid JSON.") from exc
+    else:
+        if not ABI_PATH.exists():
+            raise RuntimeError(f"ABI file not found at {ABI_PATH}")
+        try:
+            abi = json.loads(ABI_PATH.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("MaterialPassport.json is not valid JSON.") from exc
+
+    if not isinstance(abi, list):
+        raise RuntimeError("The contract ABI must be a JSON array.")
+    return abi
+
+
 def _get_live_config():
     rpc_url = os.getenv("SEPOLIA_RPC_URL")
     private_key = os.getenv("PLATFORM_WALLET_PRIVATE_KEY")
     contract_address = os.getenv("CONTRACT_ADDRESS")
-    abi_json = os.getenv("CONTRACT_ABI_JSON")
+
     missing = [
         name for name, value in (
             ("SEPOLIA_RPC_URL", rpc_url),
             ("PLATFORM_WALLET_PRIVATE_KEY", private_key),
             ("CONTRACT_ADDRESS", contract_address),
-            ("CONTRACT_ABI_JSON", abi_json),
         ) if not value
     ]
     if missing:
@@ -56,12 +78,7 @@ def _get_live_config():
     if Web3 is None:
         raise RuntimeError("The web3 package is not installed.")
 
-    try:
-        abi = json.loads(abi_json)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("CONTRACT_ABI_JSON is not valid JSON.") from exc
-    if not isinstance(abi, list):
-        raise RuntimeError("CONTRACT_ABI_JSON must contain a JSON ABI array.")
+    abi = _load_abi()
 
     w3 = Web3(Web3.HTTPProvider(rpc_url))
     if not w3.is_address(contract_address):
@@ -128,6 +145,7 @@ def check_transaction_receipt(tx_hash: str):
         receipt = w3.eth.get_transaction_receipt(tx_hash)
     except Exception:
         return {"status": "PENDING", "block_number": None}
+
     if getattr(receipt, "status", None) == 1:
         return {"status": "CONFIRMED", "block_number": receipt.blockNumber}
     return {"status": "FAILED", "block_number": receipt.blockNumber}
