@@ -1,9 +1,12 @@
 
 from django.db import transaction
-from rest_framework import serializers
 from decimal import Decimal
+
+from rest_framework import serializers
+
 from .models import Order, OrderItem
 from catalog.models import Batch
+from accounts.models import User
 
 
 class OrderItemCreateSerializer(serializers.Serializer):
@@ -43,10 +46,20 @@ class OrderCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         user = self.context['request'].user
 
-        # Buyer must be linked to a company
-        if user.company is None:
+        # Only buyers can place orders
+        if user.role != User.Role.BUYER:
             raise serializers.ValidationError(
-                'Your account must be linked to a company to place an order.'
+                'Only buyers can place orders.'
+            )
+
+        # Buyer must be linked to an active buyer company
+        if (
+            user.company is None
+            or user.company.company_type != 'BUYER'
+            or not user.company.company_is_active
+        ):
+            raise serializers.ValidationError(
+                'Your account must be linked to an active buyer company.'
             )
 
         batch_ids = [
