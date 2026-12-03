@@ -1,5 +1,6 @@
 
 from django.db import models
+from django.db.models import F, Q
 from accounts.models import Company
 
 
@@ -53,6 +54,18 @@ class Batch(models.Model):
         decimal_places=2
     )
 
+    batch_available_quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=None,
+    )
+
+    batch_grade = models.CharField(
+        max_length=50,
+        blank=True,
+        default='',
+    )
+
     batch_current_holder = models.ForeignKey(
         Company,
         on_delete=models.PROTECT,
@@ -67,6 +80,22 @@ class Batch(models.Model):
 
     batch_created_at = models.DateTimeField(auto_now_add=True)
     batch_updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(batch_available_quantity__gte=0)
+                    & Q(batch_available_quantity__lte=F('batch_quantity'))
+                ),
+                name='batch_available_within_original',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.batch_available_quantity is None:
+            self.batch_available_quantity = self.batch_quantity
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.batch_code

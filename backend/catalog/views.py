@@ -1,5 +1,9 @@
+import logging
+from decimal import Decimal
+
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import DecimalField, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
@@ -14,10 +18,17 @@ from accounts.permissions import (
     is_manufacturer_owner,
 )
 from chain.models import ChainTx
-from chain.services import hash_file, register_batch_on_chain
+from chain.services import (
+    hash_file,
+    register_batch_on_chain,
+    wait_for_transaction_receipt,
+)
 from orders.models import Order
 from .models import Batch, Document, Product
 from .serializers import BatchSerializer, ProductSerializer
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProductViewSet(viewsets.ModelViewSet):
@@ -67,7 +78,24 @@ class BatchViewSet(viewsets.ModelViewSet):
     permission_classes = [IsManufacturerOrReadOnly]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().select_related(
+            'batch_product__product_company',
+            'batch_current_holder',
+        ).prefetch_related(
+            'documents',
+            'chain_transactions',
+        ).annotate(
+            _batch_ordered_quantity=Coalesce(
+                Sum(
+                    'order_items__order_item_quantity',
+                    filter=~Q(
+                        order_items__order_item_order__order_status='CANCELLED',
+                    ),
+                ),
+                Value(Decimal('0.00')),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            ),
+        )
         user = self.request.user
         if user.is_authenticated and user.role == User.Role.MANUFACTURER:
             if is_manufacturer_owner(user):
@@ -101,11 +129,21 @@ class BatchViewSet(viewsets.ModelViewSet):
         if not is_manufacturer_owner(user) and product.product_company_id != user.company_id:
             raise ValidationError("You cannot register a batch for another manufacturer's product.")
 
+        batch_grade = serializer.validated_data.get('batch_grade', '').strip()
+        if not batch_grade:
+            raise ValidationError({'batch_grade': 'A steel grade is required.'})
+        if batch_grade != product.product_grade:
+            raise ValidationError({
+                'batch_grade': 'Select a grade available for the chosen product.',
+            })
+
         with transaction.atomic():
             batch = Batch.objects.create(
                 batch_code=serializer.validated_data['batch_code'],
                 batch_product=product,
                 batch_quantity=serializer.validated_data['batch_quantity'],
+                batch_available_quantity=serializer.validated_data['batch_quantity'],
+                batch_grade=batch_grade,
                 batch_current_holder=product.product_company,
                 batch_manufacturing_date=serializer.validated_data.get('batch_manufacturing_date'),
                 batch_is_test=serializer.validated_data.get('batch_is_test', False),
@@ -120,7 +158,7 @@ class BatchViewSet(viewsets.ModelViewSet):
                 batch_code=batch.batch_code,
                 doc_hash=doc_hash,
             )
-            ChainTx.objects.create(
+            chain_tx = ChainTx.objects.create(
                 chain_tx_batch=batch,
                 chain_tx_kind=ChainTx.TransactionType.REGISTER_BATCH,
                 chain_tx_from_company=batch.batch_current_holder,
@@ -128,11 +166,25 @@ class BatchViewSet(viewsets.ModelViewSet):
                 chain_tx_status=ChainTx.TransactionStatus.PENDING,
             )
 
+        try:
+            receipt = wait_for_transaction_receipt(tx_hash)
+        except RuntimeError as exc:
+            logger.warning(
+                "Receipt check unavailable for ChainTx %s; leaving it PENDING (%s).",
+                chain_tx.pk,
+                type(exc).__name__,
+            )
+        else:
+            if receipt['status'] != ChainTx.TransactionStatus.PENDING:
+                chain_tx.chain_tx_status = receipt['status']
+                chain_tx.chain_tx_block_number = receipt['block_number']
+                chain_tx.save(update_fields=['chain_tx_status', 'chain_tx_block_number'])
+
         response_data = BatchSerializer(batch, context={'request': request}).data
         response_data.update({
             'certificate_hash': doc_hash,
             'tx_hash': tx_hash,
-            'transaction_status': 'PENDING',
+            'transaction_status': chain_tx.chain_tx_status,
         })
         return Response(response_data, status=status.HTTP_201_CREATED)
 

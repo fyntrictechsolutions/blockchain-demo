@@ -1,5 +1,6 @@
 
 from django.db import models
+from django.db.models import Q
 from accounts.models import Company
 from catalog.models import Batch
 from orders.models import Order
@@ -72,6 +73,22 @@ class ChainTx(models.Model):
     )
 
     chain_tx_created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    'chain_tx_order',
+                    'chain_tx_batch',
+                    'chain_tx_kind',
+                ],
+                condition=Q(
+                    chain_tx_kind='TRANSFER_CUSTODY',
+                    chain_tx_order__isnull=False,
+                ),
+                name='unique_order_batch_custody_transfer',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.chain_tx_kind} - {self.chain_tx_batch.batch_code}"

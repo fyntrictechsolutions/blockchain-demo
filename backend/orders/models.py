@@ -10,6 +10,7 @@ class Order(models.Model):
     class OrderStatus(models.TextChoices):
         PLACED = 'PLACED', 'Placed'
         DELIVERED = 'DELIVERED', 'Delivered'
+        CANCELLED = 'CANCELLED', 'Cancelled'
 
     order_id = models.AutoField(primary_key=True)
 

@@ -1,4 +1,8 @@
 from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 from rest_framework import serializers
 from .models import Order, OrderItem
 from catalog.models import Batch, Product
@@ -14,18 +18,18 @@ class OrderItemCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         batch = attrs.get('batch')
         product = attrs.get('product')
-        if batch is None and product is not None:
-            batch = Batch.objects.filter(
-                batch_product=product,
-                batch_product__product_is_active=True,
-            ).order_by('batch_id').first()
-            if batch is None:
-                raise serializers.ValidationError('This product has no registered batch available for order.')
-            attrs['batch'] = batch
         if batch is None:
-            raise serializers.ValidationError('A batch or product is required.')
-        if attrs['quantity'] > batch.batch_quantity:
-            raise serializers.ValidationError('Order quantity exceeds the available batch quantity.')
+            raise serializers.ValidationError(
+                'Select a specific batch before placing an order.'
+            )
+        if product is not None and batch.batch_product_id != product.product_id:
+            raise serializers.ValidationError(
+                'The selected batch does not belong to this product.'
+            )
+        if attrs['quantity'] > batch.batch_available_quantity:
+            raise serializers.ValidationError(
+                'Order quantity exceeds the available batch stock.'
+            )
         return attrs
 
 
@@ -60,16 +64,59 @@ class OrderCreateSerializer(serializers.Serializer):
 
     def create(self, validated_data):
         user = self.context['request'].user
-        order = Order.objects.create(
-            order_buyer_company=user.company,
-            order_placed_by=user,
-        )
+        quantities_by_batch = {}
+        batch_by_id = {}
         for item in validated_data['items']:
-            OrderItem.objects.create(
-                order_item_order=order,
-                order_item_batch=item['batch'],
-                order_item_quantity=item['quantity'],
+            batch = item['batch']
+            batch_id = batch.pk
+            quantities_by_batch[batch_id] = (
+                quantities_by_batch.get(batch_id, Decimal('0.00'))
+                + item['quantity']
             )
+            batch_by_id[batch_id] = batch
+
+        with transaction.atomic():
+            locked_batches = {
+                batch.pk: batch
+                for batch in Batch.objects.select_for_update()
+                .filter(pk__in=sorted(quantities_by_batch))
+                .order_by('pk')
+            }
+            if len(locked_batches) != len(quantities_by_batch):
+                raise serializers.ValidationError(
+                    {'items': 'One or more selected batches are no longer available.'}
+                )
+
+            for batch_id in sorted(quantities_by_batch):
+                batch = locked_batches[batch_id]
+                quantity = quantities_by_batch[batch_id]
+                updated = Batch.objects.filter(
+                    pk=batch_id,
+                    batch_available_quantity__gte=quantity,
+                ).update(
+                    batch_available_quantity=F('batch_available_quantity') - quantity,
+                    batch_updated_at=timezone.now(),
+                )
+                if updated != 1:
+                    raise serializers.ValidationError({
+                        'items': (
+                            f'Not enough available stock remains for batch '
+                            f'{batch.batch_code}. Refresh the cart and try again.'
+                        ),
+                    })
+
+            order = Order.objects.create(
+                order_buyer_company=user.company,
+                order_placed_by=user,
+            )
+            OrderItem.objects.bulk_create([
+                OrderItem(
+                    order_item_order=order,
+                    order_item_batch=batch_by_id[batch_id],
+                    order_item_quantity=quantities_by_batch[batch_id],
+                )
+                for batch_id in sorted(quantities_by_batch)
+            ])
         return order
 
 
@@ -96,7 +143,7 @@ class OrderReadSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         user = getattr(request, 'user', None)
         if (
-            order.order_status == Order.OrderStatus.DELIVERED
+            order.order_status != Order.OrderStatus.PLACED
             or user is None
             or not user.is_authenticated
             or user.role != User.Role.MANUFACTURER

@@ -152,7 +152,7 @@ export function normalizeProduct(product) {
 export function normalizeBatch(batch) {
   const batchCode =
     batch?.batchCode || batch?.batch_code || batch?.batch_id || "";
-  const id = batch?.id ?? batch?._id ?? batchCode;
+  const id = batch?.id ?? batch?._id ?? batch?.batch_id;
   const relatedProduct =
     typeof batch?.product === "object" ? batch.product : null;
   const productId =
@@ -167,14 +167,51 @@ export function normalizeBatch(batch) {
     throw new Error("The batches API returned a batch without a batch ID.");
   }
 
+  const originalQuantity =
+    batch?.batch_original_quantity ??
+    batch?.batch_quantity ??
+    batch?.quantity;
+  const availableQuantity =
+    batch?.batch_available_quantity ??
+    batch?.available_quantity ??
+    originalQuantity;
+  const orderedQuantity =
+    batch?.batch_ordered_quantity ??
+    batch?.ordered_quantity ??
+    (Number.isFinite(Number(originalQuantity)) &&
+    Number.isFinite(Number(availableQuantity))
+      ? String(Number(originalQuantity) - Number(availableQuantity))
+      : "0");
+
   return {
     ...batch,
-    id: id === undefined || id === null ? batchCode : String(id),
+    id: id === undefined || id === null ? String(batchCode) : String(id),
+    batchId: id === undefined || id === null ? "" : String(id),
     batchCode: String(batchCode),
     productId:
       productId === undefined || productId === null
         ? ""
         : String(productId),
+    quantity: originalQuantity,
+    originalQuantity,
+    availableQuantity,
+    orderedQuantity,
+    steelGrade:
+      batch?.steelGrade ??
+      batch?.steel_grade ??
+      batch?.batch_grade ??
+      batch?.grade ??
+      "",
+    manufacturing_date:
+      batch?.manufacturing_date ?? batch?.batch_manufacturing_date,
+    blockchain_status:
+      batch?.blockchain_status ??
+      batch?.transaction_status ??
+      batch?.tx_status,
+    txStatus:
+      batch?.blockchain_status ??
+      batch?.transaction_status ??
+      batch?.tx_status,
   };
 }
 
@@ -205,8 +242,23 @@ export async function getProducts() {
 }
 
 export async function getProduct(id) {
-  if (DEMO_MODE) return normalizeProduct(getDemoProduct(id, { publicCatalog: true }));
-  return normalizeProduct(await apiRequest(`/api/products/${id}/`));
+  if (DEMO_MODE) {
+    const product = normalizeProduct(
+      getDemoProduct(id, { publicCatalog: true }),
+    );
+    const batches = getDemoBatches({ ownerScoped: false }).filter(
+      (batch) => String(batch.productId) === product.id,
+    );
+    return { ...product, batches: batches.map(normalizeBatch) };
+  }
+  const product = normalizeProduct(
+    await apiRequest(`/api/products/${id}/`),
+  );
+  const batches = await getRegisteredBatches();
+  return {
+    ...product,
+    batches: batches.filter((batch) => batch.productId === product.id),
+  };
 }
 
 export const createProduct = (payload, token) =>

@@ -3,36 +3,15 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { createPublicClient, http } from "viem";
-import { sepolia } from "viem/chains";
 import StatusBadge from "../../../../components/StatusBadge";
-import { API_BASE } from "../../../../services/api";
 import { getPassport } from "../../../../services/orderService";
 import { DEMO_MODE } from "../../../../services/dataMode";
 import { getDemoPassportCertificate } from "../../../../services/demoDataService";
+import {
+  readPassportBatch,
+  verifyPassportCertificate,
+} from "../../../../services/passportVerification";
 import useDemoDataVersion from "../../../../services/useDemoDataVersion";
-
-const abi = [
-  {
-    type: "function",
-    name: "getBatch",
-    stateMutability: "view",
-    inputs: [{ name: "batchCode", type: "string" }],
-    outputs: [
-      { name: "docHash", type: "bytes32" },
-      { name: "registeredAt", type: "uint256" },
-      { name: "currentHolder", type: "string" },
-    ],
-  },
-];
-
-function getOnchainValues(record) {
-  return {
-    certificateHash: record?.docHash ?? record?.[0],
-    registeredAt: record?.registeredAt ?? record?.[1],
-    currentHolder: record?.currentHolder ?? record?.[2],
-  };
-}
 
 function getCertificateUrl(batch, response) {
   const certificate =
@@ -48,52 +27,6 @@ function getCertificateUrl(batch, response) {
     certificate?.url ||
     (typeof certificate === "string" ? certificate : "")
   );
-}
-
-async function hashPdf(blob) {
-  if (blob.size === 0 || blob.size > 10 * 1024 * 1024) {
-    throw new Error("The uploaded certificate must be non-empty and no larger than 10 MB.");
-  }
-  const buffer = await blob.arrayBuffer();
-  const signature = new TextDecoder().decode(buffer.slice(0, 5));
-  if (signature !== "%PDF-") {
-    throw new Error("The uploaded certificate does not have a valid PDF signature.");
-  }
-  if (!globalThis.crypto?.subtle) {
-    throw new Error("Secure certificate hashing is unavailable in this browser.");
-  }
-
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", buffer);
-  return (
-    "0x" +
-    Array.from(new Uint8Array(digest))
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("")
-  );
-}
-
-function createBlockchainClient() {
-  const address = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS;
-  const rpc = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL;
-  if (!address || !rpc) {
-    throw new Error(
-      "Blockchain verification is unavailable: configure the Sepolia contract address and RPC URL.",
-    );
-  }
-  return {
-    address,
-    client: createPublicClient({ chain: sepolia, transport: http(rpc) }),
-  };
-}
-
-async function readBatchOnchain(batchCode) {
-  const { address, client } = createBlockchainClient();
-  return client.readContract({
-    address,
-    abi,
-    functionName: "getBatch",
-    args: [batchCode],
-  });
 }
 
 export default function PassportPage() {
@@ -152,12 +85,12 @@ export default function PassportPage() {
       });
 
     if (!DEMO_MODE) {
-      readBatchOnchain(decodeURIComponent(code))
+      readPassportBatch(decodeURIComponent(code))
         .then((record) => {
           if (active) {
             setChainResult({
               code,
-              record: getOnchainValues(record),
+              record,
               error: "",
             });
           }
@@ -209,37 +142,12 @@ export default function PassportPage() {
       const response = data?.batch || data;
       const batch = response.batch || response;
       const certificateUrl = getCertificateUrl(batch, data);
-      if (!certificateUrl) {
-        throw new Error(
-          "The public passport API did not provide a certificate PDF URL.",
-        );
-      }
-
-      const url = new URL(certificateUrl, `${API_BASE}/`);
-      const pdfResponse = await fetch(url);
-      if (!pdfResponse.ok) {
-        throw new Error(
-          `Unable to fetch the uploaded certificate (${pdfResponse.status}).`,
-        );
-      }
-      const localHash = await hashPdf(await pdfResponse.blob());
-      const record = await readBatchOnchain(decodeURIComponent(code));
-      const onchain = getOnchainValues(record);
-      setChainResult({ code, record: onchain, error: "" });
-      if (
-        typeof onchain.certificateHash !== "string" ||
-        !/^0x[0-9a-f]{64}$/i.test(onchain.certificateHash)
-      ) {
-        throw new Error("The smart contract returned no valid certificate hash.");
-      }
-
-      setVerificationResult({
-        code,
-        status:
-          localHash.toLowerCase() === onchain.certificateHash.toLowerCase()
-            ? "verified"
-            : "altered",
-      });
+      const { record, status } = await verifyPassportCertificate(
+        decodeURIComponent(code),
+        certificateUrl,
+      );
+      setChainResult({ code, record, error: "" });
+      setVerificationResult({ code, status });
     } catch (verificationError) {
       setVerificationResult({ code, status: "error" });
       setError(verificationError.message);

@@ -6,14 +6,22 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.permissions import IsManufacturer, is_manufacturer_owner
 from .models import ChainTx
-from .services import check_transaction_receipt
+from .services import check_transaction_receipt, normalize_transaction_hash
 
 
 class ChainTransactionStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, tx_hash):
-        tx = ChainTx.objects.filter(chain_tx_hash=tx_hash).select_related(
+        try:
+            normalized_hash = normalize_transaction_hash(tx_hash)
+        except ValueError:
+            return Response({'detail': 'Invalid transaction hash.'}, status=400)
+
+        tx = ChainTx.objects.filter(
+            Q(chain_tx_hash__iexact=normalized_hash)
+            | Q(chain_tx_hash__iexact='0x' + normalized_hash)
+        ).select_related(
             'chain_tx_batch__batch_product__product_company',
             'chain_tx_from_company',
             'chain_tx_to_company',
@@ -36,7 +44,10 @@ class ChainTransactionStatusView(APIView):
             receipt = check_transaction_receipt(tx_hash)
         except RuntimeError as exc:
             return Response({'detail': str(exc)}, status=503)
-        if tx.chain_tx_status != receipt['status']:
+        if receipt['status'] != ChainTx.TransactionStatus.PENDING and (
+            tx.chain_tx_status != receipt['status']
+            or tx.chain_tx_block_number != receipt['block_number']
+        ):
             tx.chain_tx_status = receipt['status']
             tx.chain_tx_block_number = receipt['block_number']
             tx.save(update_fields=['chain_tx_status', 'chain_tx_block_number'])
@@ -67,6 +78,19 @@ class ChainTransactionListView(APIView):
                 | Q(chain_tx_from_company_id=company_id)
                 | Q(chain_tx_to_company_id=company_id)
             ).distinct()
+        transactions = list(transactions)
+        for tx in transactions:
+            if tx.chain_tx_status != ChainTx.TransactionStatus.PENDING or not tx.chain_tx_hash:
+                continue
+            try:
+                receipt = check_transaction_receipt(tx.chain_tx_hash)
+            except RuntimeError as exc:
+                return Response({'detail': str(exc)}, status=503)
+            if receipt['status'] != ChainTx.TransactionStatus.PENDING:
+                tx.chain_tx_status = receipt['status']
+                tx.chain_tx_block_number = receipt['block_number']
+                tx.save(update_fields=['chain_tx_status', 'chain_tx_block_number'])
+
         return Response([
             {
                 'id': tx.chain_tx_id,

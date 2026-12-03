@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { Copy, FileText, Upload } from "lucide-react";
@@ -68,10 +73,21 @@ function getBatchProduct(batch, products) {
   };
 }
 
+function getLocationSearch() {
+  return typeof window === "undefined" ? "" : window.location.search;
+}
+
+function subscribeToLocationSearch(callback) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
 export default function AdminBatchesPage() {
   const [form, setForm] = useState(emptyForm);
   const [products, setProducts] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [clearedProductFilter, setClearedProductFilter] = useState("");
   const [productsLoading, setProductsLoading] = useState(true);
   const [batchesLoading, setBatchesLoading] = useState(true);
   const [productError, setProductError] = useState("");
@@ -83,6 +99,15 @@ export default function AdminBatchesPage() {
   const [toast, setToast] = useState({ message: "", type: "info" });
   const fileInput = useRef(null);
   const dataVersion = useDemoDataVersion();
+  const locationSearch = useSyncExternalStore(
+    subscribeToLocationSearch,
+    getLocationSearch,
+    () => "",
+  );
+  const requestedProductId =
+    new URLSearchParams(locationSearch).get("productId") || "";
+  const batchProductFilter =
+    clearedProductFilter === requestedProductId ? "" : requestedProductId;
 
   useEffect(() => {
     let active = true;
@@ -98,6 +123,18 @@ export default function AdminBatchesPage() {
       if (productResult.status === "fulfilled") {
         setProducts(productResult.value);
         setProductError("");
+        if (
+          requestedProductId &&
+          productResult.value.some(
+            (product) => product.id === requestedProductId,
+          )
+        ) {
+          setForm((current) => ({
+            ...current,
+            productId: requestedProductId,
+            steelGrade: "",
+          }));
+        }
       } else {
         setProductError(productResult.reason.message);
       }
@@ -116,9 +153,14 @@ export default function AdminBatchesPage() {
     return () => {
       active = false;
     };
-  }, [dataVersion]);
+  }, [dataVersion, requestedProductId]);
 
   const activeProducts = products.filter((product) => !product.archived);
+  const visibleBatches = batchProductFilter
+    ? batches.filter(
+        (batch) => batchProductId(batch) === batchProductFilter,
+      )
+    : batches;
   const selectedProduct =
     activeProducts.find((product) => product.id === form.productId) || null;
   const activeGrades =
@@ -242,6 +284,7 @@ export default function AdminBatchesPage() {
     const payload = new FormData();
     payload.append("batch_product", selectedProduct.id);
     payload.append("batch_code", batchCode);
+    payload.append("batch_grade", selectedGrade.name);
     payload.append("batch_manufacturing_date", form.manufacturingDate);
     payload.append("batch_quantity", form.quantity);
     payload.append("certificate", certificateFile);
@@ -316,7 +359,10 @@ export default function AdminBatchesPage() {
         description="Register batches against saved products and view their passport QR codes."
       />
 
-      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <section
+        id="register-batch"
+        className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+      >
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-blue-100 p-3 text-blue-700">
             <Upload size={22} />
@@ -370,7 +416,7 @@ export default function AdminBatchesPage() {
         <form onSubmit={prepareBatch} className="mt-6 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-              Select Product
+              Select Product <span className="text-red-600" aria-hidden="true">*</span>
               <select
                 required
                 name="productId"
@@ -396,7 +442,7 @@ export default function AdminBatchesPage() {
                   <input readOnly value={selectedProduct.steelBrand} className="mt-1 w-full rounded-lg border border-gray-300 bg-gray-50 p-3 text-gray-600" />
                 </label>
                 <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-                  Steel Grade
+                  Steel Grade <span className="text-red-600" aria-hidden="true">*</span>
                   <select
                     required
                     name="steelGrade"
@@ -432,7 +478,7 @@ export default function AdminBatchesPage() {
             )}
 
             <label className="text-sm font-medium text-gray-700">
-              Batch ID
+              Batch ID <span className="text-red-600" aria-hidden="true">*</span>
               <input
                 required
                 name="batchId"
@@ -443,7 +489,7 @@ export default function AdminBatchesPage() {
               />
             </label>
             <label className="text-sm font-medium text-gray-700">
-              Manufacturing Date
+              Manufacturing Date <span className="text-red-600" aria-hidden="true">*</span>
               <input
                 required
                 type="date"
@@ -454,7 +500,7 @@ export default function AdminBatchesPage() {
               />
             </label>
             <label className="text-sm font-medium text-gray-700">
-              Quantity (Tonnes)
+              Quantity (Tonnes) <span className="text-red-600" aria-hidden="true">*</span>
               <input
                 required
                 min="0.01"
@@ -474,13 +520,14 @@ export default function AdminBatchesPage() {
               htmlFor="certificate-upload"
               className="mb-2 block text-sm font-semibold text-gray-700"
             >
-              Quality Certificate (PDF)
+              Quality Certificate (PDF) <span className="text-red-600" aria-hidden="true">*</span>
             </label>
             <input
               ref={fileInput}
               id="certificate-upload"
               type="file"
               accept=".pdf,application/pdf"
+              required
               onChange={handleCertificateUpload}
               disabled={hashing || saving}
               className="w-full rounded-lg border border-gray-300 p-3 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
@@ -567,14 +614,30 @@ export default function AdminBatchesPage() {
         </form>
       </section>
 
-      <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="text-xl font-bold text-gray-900">Registered Batches</h2>
-        <p className="mt-2 text-sm text-gray-500">
-          Records are loaded from the active data source. Each displayed grade is the
-          historical grade selected when that batch was registered.
-        </p>
+      <section
+        id="registered-batches"
+        className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Registered Batches</h2>
+            <p className="mt-2 text-sm text-gray-500">
+              Records are loaded from the active data source. Each displayed grade is the
+              historical grade selected when that batch was registered.
+            </p>
+          </div>
+          {batchProductFilter && (
+            <button
+              type="button"
+              onClick={() => setClearedProductFilter(requestedProductId)}
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              Clear product filter
+            </button>
+          )}
+        </div>
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[1050px] text-left text-sm">
+          <table className="w-full min-w-[1200px] text-left text-sm">
             <thead className="bg-gray-50 text-gray-600">
               <tr>
                 <th className="p-3">Batch ID</th>
@@ -582,7 +645,9 @@ export default function AdminBatchesPage() {
                 <th className="p-3">Steel Brand</th>
                 <th className="p-3">Grade</th>
                 <th className="p-3">Manufacturing Date</th>
-                <th className="p-3">Quantity</th>
+                <th className="p-3">Original Quantity</th>
+                <th className="p-3">Ordered Quantity</th>
+                <th className="p-3">Available Quantity</th>
                 <th className="p-3">Certificate Hash</th>
                 <th className="p-3">Blockchain</th>
                 <th className="p-3">Passport QR</th>
@@ -591,24 +656,26 @@ export default function AdminBatchesPage() {
             <tbody>
               {batchesLoading ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                  <td colSpan="11" className="p-6 text-center text-gray-500">
                     Loading registered batches...
                   </td>
                 </tr>
               ) : batchError ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-red-700">
+                  <td colSpan="11" className="p-6 text-center text-red-700">
                     The registered batch list is unavailable.
                   </td>
                 </tr>
-              ) : batches.length === 0 ? (
+              ) : visibleBatches.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
-                    No batches have been registered yet.
+                  <td colSpan="11" className="p-6 text-center text-gray-500">
+                    {batchProductFilter
+                      ? "No registered batches belong to this product yet."
+                      : "No batches have been registered yet."}
                   </td>
                 </tr>
               ) : (
-                batches.map((batch) => {
+                visibleBatches.map((batch) => {
                   const product = getBatchProduct(batch, products);
                   const code = batch.batchCode;
                   const passportPath = `/passport/${encodeURIComponent(code)}`;
@@ -640,9 +707,19 @@ export default function AdminBatchesPage() {
                           "—"}
                       </td>
                       <td className="p-3">
-                        {batch.quantity === undefined
+                        {batch.originalQuantity === undefined
                           ? "—"
-                          : `${batch.quantity} tonnes`}
+                          : `${batch.originalQuantity} tonnes`}
+                      </td>
+                      <td className="p-3">
+                        {batch.orderedQuantity === undefined
+                          ? "—"
+                          : `${batch.orderedQuantity} tonnes`}
+                      </td>
+                      <td className="p-3 font-semibold text-emerald-800">
+                        {batch.availableQuantity === undefined
+                          ? "—"
+                          : `${batch.availableQuantity} tonnes`}
                       </td>
                       <td className="max-w-xs break-all p-3 font-mono text-xs">
                         {certificateHash}

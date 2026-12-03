@@ -8,9 +8,10 @@ import { createOrder } from "../../services/orderService";
 import { DEMO_MODE } from "../../services/dataMode";
 import RoleRouteGuard from "../../components/RoleRouteGuard";
 import { getAccessToken } from "../../services/authService";
+import { getRegisteredBatches } from "../../services/productService";
 
 function CheckoutPageContent() {
-  const { cartItems, clearCart, total } = useCart();
+  const { cartItems, cartLoaded, clearCart, refreshCartAvailability, total } = useCart();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState("");
@@ -47,11 +48,45 @@ function CheckoutPageContent() {
       setError("Your cart is empty.");
       return;
     }
+    if (!cartLoaded) {
+      setError("The cart is still loading. Please try again.");
+      return;
+    }
+    if (DEMO_MODE) {
+      setError("Order placement requires live batch inventory. Demo inventory cannot be used to place orders.");
+      return;
+    }
+    if (cartItems.some((item) => !item.batchId)) {
+      setError("Each cart item must have a selected batch. Remove it and add a specific batch from the shop.");
+      return;
+    }
 
     setBusy(true);
 
     try {
+      const batches = await getRegisteredBatches(token);
+      refreshCartAvailability(batches);
+      const batchesById = new Map(
+        batches.map((batch) => [String(batch.id), batch]),
+      );
+      const unavailable = cartItems.find((item) => {
+        const batch = batchesById.get(String(item.batchId));
+        const availableQuantity = Number(batch?.availableQuantity);
+        return (
+          !batch ||
+          !Number.isFinite(availableQuantity) ||
+          availableQuantity <= 0 ||
+          Number(item.quantity) > availableQuantity
+        );
+      });
+      if (unavailable) {
+        throw new Error(
+          `Batch ${unavailable.batchCode || unavailable.batchId} no longer has enough stock. Return to your cart and adjust the quantity.`,
+        );
+      }
+
       const items = cartItems.map((item) => ({
+        batch: item.batchId,
         product: item.id,
         grade: item.grade || item.steelGrade || "",
         quantity: item.quantity,
@@ -64,11 +99,7 @@ function CheckoutPageContent() {
         JSON.stringify(address),
       );
       clearCart();
-      setSuccess(
-        DEMO_MODE
-          ? "Demo order saved in this browser. No payment or blockchain transaction was submitted."
-          : "Your order has been placed successfully.",
-      );
+      setSuccess("Your order has been placed successfully.");
 
       window.setTimeout(() => {
         router.push("/orders");
@@ -101,6 +132,13 @@ function CheckoutPageContent() {
       <p className="muted mt-2">
         Review your order and enter the delivery address.
       </p>
+
+      {DEMO_MODE && (
+        <p role="alert" className="mt-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+          Live batch inventory is unavailable in demo mode. Configure the Django
+          API to place an order.
+        </p>
+      )}
 
       {success && (
         <p className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm font-bold text-emerald-800">
@@ -265,7 +303,7 @@ function CheckoutPageContent() {
           <button
             type="submit"
             form="checkout-form"
-            disabled={busy || Boolean(success)}
+            disabled={busy || Boolean(success) || DEMO_MODE}
             className="btn-primary mt-6 w-full"
           >
             {busy ? "Placing order..." : "Place order"}
