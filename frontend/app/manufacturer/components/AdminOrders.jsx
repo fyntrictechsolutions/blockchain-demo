@@ -296,11 +296,11 @@ export function AdminNotice({ message, type = "info" }) {
 
 export function AdminPageHeader({ title, description }) {
   return (
-    <div className="mb-8">
+    <div className="mb-5">
       <p className="text-sm font-semibold text-blue-600">
         PROOFMESH MART / MANUFACTURER
       </p>
-      <h1 className="mt-2 text-3xl font-bold text-gray-900">{title}</h1>
+      <h1 className="mt-1 text-2xl font-bold text-gray-900">{title}</h1>
       <p className="mt-2 text-gray-500">{description}</p>
     </div>
   );
@@ -329,18 +329,18 @@ export function OrdersTable({
         <table className={`w-full ${showOrderDetails ? "min-w-[1100px]" : "min-w-[650px]"} text-left text-sm`}>
           <thead className="bg-gray-50 text-gray-600">
             <tr>
-              <th className="p-3">Order ID</th>
-              <th className="p-3">Buyer</th>
-              <th className="p-3">Batch Code</th>
+              <th className="p-2">Order ID</th>
+              <th className="p-2">Buyer</th>
+              <th className="p-2">Batch Code</th>
               {showOrderDetails && (
                 <>
-                  <th className="p-3">Quantity</th>
-                  <th className="p-3">Date</th>
-                  <th className="p-3">Custody Transaction</th>
+                  <th className="p-2">Quantity</th>
+                  <th className="p-2">Date</th>
+                  <th className="p-2">Custody Transaction</th>
                 </>
               )}
-              <th className="p-3">Status</th>
-              <th className="p-3">Action</th>
+              <th className="p-2">Status</th>
+              <th className="p-2">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -378,22 +378,22 @@ export function OrdersTable({
 
               return (
                 <tr key={order.id} className="border-t align-top">
-                  <td className="p-3 font-medium">{order.orderId}</td>
-                  <td className="p-3">{order.buyer}</td>
-                  <td className="p-3">{order.batch}</td>
+                  <td className="p-2 font-medium">{order.orderId}</td>
+                  <td className="p-2">{order.buyer}</td>
+                  <td className="p-2">{order.batch}</td>
                   {showOrderDetails && (
                     <>
-                      <td className="p-3">
+                      <td className="p-2">
                         {order.quantity
                           ? `${order.quantity.toLocaleString("en-IN")} tonnes`
                           : "—"}
                       </td>
-                      <td className="whitespace-nowrap p-3">
+                      <td className="whitespace-nowrap p-2">
                         {order.orderDate
                           ? new Date(order.orderDate).toLocaleDateString()
                           : "—"}
                       </td>
-                      <td className="max-w-[220px] p-3">
+                      <td className="max-w-[220px] p-2">
                         {transactionHash ? (
                           <a
                             href={`https://sepolia.etherscan.io/tx/${transactionHash}`}
@@ -411,14 +411,14 @@ export function OrdersTable({
                       </td>
                     </>
                   )}
-                  <td className="p-3">
+                  <td className="p-2">
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColor}`}
                     >
                       {order.status}
                     </span>
                   </td>
-                  <td className="p-3">
+                  <td className="p-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {showOrderDetails && (
                         <button

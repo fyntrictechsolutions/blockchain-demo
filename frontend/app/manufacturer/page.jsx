@@ -66,35 +66,35 @@ export default function AdminDashboardPage() {
           Unable to load dashboard statistics: {statsError}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {summaryCards.map(([title, value]) => (
           <div
-            className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
             key={title}
           >
             <p className="text-sm text-gray-500">{title}</p>
-            <h2 className="mt-2 text-3xl font-bold text-gray-900">
+            <h2 className="mt-1 text-2xl font-bold text-gray-900">
               {value ?? "—"}
             </h2>
           </div>
         ))}
       </div>
-      <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <section className="mt-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <h2 className="text-lg font-bold text-gray-900">Quick actions</h2>
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           {shortcuts.map(([label, href]) => (
             <Link
               key={`${label}-${href}`}
               href={href}
-              className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
             >
               {label}
             </Link>
           ))}
         </div>
       </section>
-      <section className="mt-8 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-5 text-xl font-bold text-gray-900">Recent Orders</h2>
+      <section className="mt-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <h2 className="mb-3 text-lg font-bold text-gray-900">Recent Orders</h2>
         <OrdersTable
           orders={orders}
           loading={loading}

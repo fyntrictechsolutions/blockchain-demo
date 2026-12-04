@@ -1,15 +1,24 @@
 export default function StatusBadge({ status }) {
   const value = String(status || "pending").toLowerCase();
   const styles =
-    value === "confirmed" ||
-    value === "verified" ||
-    value === "delivered"
+    [
+      "confirmed",
+      "verified",
+      "delivered",
+      "delivered_demo",
+      "paid",
+      "completed",
+      "complete",
+      "success",
+      "successful",
+      "finalized",
+    ].includes(value)
       ? "bg-emerald-100 text-emerald-800"
-      : value === "cancelled" || value === "canceled"
-        ? "bg-slate-100 text-slate-700"
-      : value === "failed" || value === "altered"
+      : ["failed", "altered", "error", "rejected"].includes(value)
         ? "bg-red-100 text-red-800"
-        : "bg-amber-100 text-amber-800";
+        : ["cancelled", "canceled"].includes(value)
+          ? "bg-slate-100 text-slate-700"
+          : "bg-amber-100 text-amber-800";
   const label = value === "altered" ? "Certificate altered" : value;
 
   return (

@@ -32,7 +32,7 @@ export default function PassportLookupPage() {
       )}
       <form onSubmit={openPassport} className="card mt-6 max-w-xl p-6">
         <label className="block text-sm font-bold" htmlFor="passport-batch-id">
-          Batch ID
+          Batch ID<span className="required-indicator" aria-hidden="true">*</span>
         </label>
         <input
           id="passport-batch-id"

@@ -92,7 +92,7 @@ export default function ProductDetailsPage() {
 
         <div>
           <label className="block text-sm font-bold text-blue-800">
-            Select an available batch
+            Select an available batch<span className="required-indicator" aria-hidden="true">*</span>
             <select
               required
               className="field mt-2"
@@ -138,7 +138,7 @@ export default function ProductDetailsPage() {
 
           <div className="mt-6 flex items-center gap-3">
             <label className="text-sm font-bold" htmlFor="qty">
-              Quantity (tonnes)
+              Quantity (tonnes)<span className="required-indicator" aria-hidden="true">*</span>
             </label>
             <input
               id="qty"

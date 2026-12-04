@@ -8,7 +8,7 @@ export default function AdminLayout({ children }) {
       <AdminOrdersProvider>
         <AdminSidebar />
         <main className="min-h-screen bg-gray-50 pt-16 lg:ml-64">
-          <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5 lg:p-7">
+          <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5 lg:p-5">
             {children}
           </div>
         </main>

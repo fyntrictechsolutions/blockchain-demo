@@ -414,9 +414,9 @@ export default function AdminBatchesPage() {
         )}
 
         <form onSubmit={prepareBatch} className="mt-6 space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-              Select Product <span className="text-red-600" aria-hidden="true">*</span>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
+              Select Product <span className="required-indicator" aria-hidden="true">*</span>
               <select
                 required
                 name="productId"
@@ -441,8 +441,8 @@ export default function AdminBatchesPage() {
                   Steel Brand
                   <input readOnly value={selectedProduct.steelBrand} className="mt-1 w-full rounded-lg border border-gray-300 bg-gray-50 p-3 text-gray-600" />
                 </label>
-                <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-                  Steel Grade <span className="text-red-600" aria-hidden="true">*</span>
+                <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
+                  Steel Grade <span className="required-indicator" aria-hidden="true">*</span>
                   <select
                     required
                     name="steelGrade"
@@ -464,7 +464,7 @@ export default function AdminBatchesPage() {
                     </p>
                   )}
                 </label>
-                <label className="text-sm font-medium text-gray-700 sm:col-span-2">
+                <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
                   Product Description
                   <textarea
                     readOnly
@@ -478,7 +478,7 @@ export default function AdminBatchesPage() {
             )}
 
             <label className="text-sm font-medium text-gray-700">
-              Batch ID <span className="text-red-600" aria-hidden="true">*</span>
+              Batch ID <span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 name="batchId"
@@ -489,7 +489,7 @@ export default function AdminBatchesPage() {
               />
             </label>
             <label className="text-sm font-medium text-gray-700">
-              Manufacturing Date <span className="text-red-600" aria-hidden="true">*</span>
+              Manufacturing Date <span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 type="date"
@@ -500,7 +500,7 @@ export default function AdminBatchesPage() {
               />
             </label>
             <label className="text-sm font-medium text-gray-700">
-              Quantity (Tonnes) <span className="text-red-600" aria-hidden="true">*</span>
+              Quantity (Tonnes) <span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 min="0.01"
@@ -520,7 +520,7 @@ export default function AdminBatchesPage() {
               htmlFor="certificate-upload"
               className="mb-2 block text-sm font-semibold text-gray-700"
             >
-              Quality Certificate (PDF) <span className="text-red-600" aria-hidden="true">*</span>
+              Quality Certificate (PDF) <span className="required-indicator" aria-hidden="true">*</span>
             </label>
             <input
               ref={fileInput}

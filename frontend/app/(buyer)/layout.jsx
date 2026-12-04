@@ -91,7 +91,7 @@ export default function BuyerLayout({ children }) {
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-20 items-center border-b border-slate-100 px-6">
+        <div className="flex h-16 items-center border-b border-slate-100 px-5">
           <Link
             href="/buyer"
             onClick={() => setSidebarOpen(false)}
@@ -107,10 +107,10 @@ export default function BuyerLayout({ children }) {
           </Link>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
           {menuGroups.map(({ title, items }, groupIndex) => (
-            <section key={title} className={groupIndex ? "mt-8" : ""}>
-              <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <section key={title} className={groupIndex ? "mt-6" : ""}>
+              <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 {title}
               </p>
               <nav aria-label={`${title} navigation`} className="space-y-1">
@@ -123,7 +123,7 @@ export default function BuyerLayout({ children }) {
                       href={href}
                       onClick={() => setSidebarOpen(false)}
                       aria-current={active ? "page" : undefined}
-                      className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                         active
                           ? "bg-blue-50 font-semibold text-blue-700"
                           : "text-slate-600 hover:bg-slate-50 hover:text-blue-600"
@@ -143,7 +143,7 @@ export default function BuyerLayout({ children }) {
         <div className="border-t border-slate-100 p-4">
           <Link
             href="/"
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-600 hover:bg-slate-50"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50"
           >
             <ExternalLink size={18} />
             Visit Website
@@ -151,7 +151,7 @@ export default function BuyerLayout({ children }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-600 hover:bg-red-50"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
           >
             <LogOut size={18} />
             Logout
@@ -160,7 +160,7 @@ export default function BuyerLayout({ children }) {
       </aside>
 
       <div className="min-h-screen lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white/95 px-5 backdrop-blur sm:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

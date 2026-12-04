@@ -467,10 +467,10 @@ export default function AdminProductsPage() {
         {isFormOpen && (
           <form
             onSubmit={addProduct}
-            className="mb-6 grid gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2"
+            className="mb-6 grid gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             <label className="text-sm font-medium text-gray-700">
-              Product name <span className="text-red-600" aria-hidden="true">*</span>
+              Product name <span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 name="name"
@@ -481,7 +481,7 @@ export default function AdminProductsPage() {
               />
             </label>
             <label className="text-sm font-medium text-gray-700">
-              Steel Brand <span className="text-red-600" aria-hidden="true">*</span>
+              Steel Brand <span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 name="steelBrand"
@@ -492,7 +492,7 @@ export default function AdminProductsPage() {
               />
             </label>
             <label className="text-sm font-medium text-gray-700">
-              Price per Tonne (₹) <span className="text-red-600" aria-hidden="true">*</span>
+              Price per Tonne (₹) <span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 min="0.01"
@@ -505,8 +505,8 @@ export default function AdminProductsPage() {
                 className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
               />
             </label>
-            <div className="text-sm font-medium text-gray-700 sm:col-span-2">
-              Available Grades <span className="text-red-600" aria-hidden="true">*</span>
+            <div className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
+              Available Grades <span className="required-indicator" aria-hidden="true">*</span>
               <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                 <input
                   value={newProductGrade}
@@ -561,8 +561,8 @@ export default function AdminProductsPage() {
                 )}
               </div>
             </div>
-            <label className="text-sm font-medium text-gray-700 sm:col-span-2">
-              Description <span className="text-red-600" aria-hidden="true">*</span>
+            <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
+              Description <span className="required-indicator" aria-hidden="true">*</span>
               <textarea
                 required
                 name="description"
@@ -576,7 +576,7 @@ export default function AdminProductsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:col-span-2 sm:justify-self-start"
+              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:col-span-2 lg:col-span-3 sm:justify-self-start"
             >
               {saving ? "Saving product..." : "Save Product"}
             </button>
@@ -782,7 +782,7 @@ export default function AdminProductsPage() {
                                   key={field}
                                   className="text-sm font-medium text-gray-700"
                                 >
-                                  {label}
+                                  {label}<span className="required-indicator" aria-hidden="true">*</span>
                                   <input
                                     required
                                     min={

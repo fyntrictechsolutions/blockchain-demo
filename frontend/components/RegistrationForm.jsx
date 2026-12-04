@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 
 import AdminToast from "../app/manufacturer/components/AdminToast";
 
@@ -32,6 +33,8 @@ export default function RegistrationForm() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Handle input changes
   function handleChange(event) {
@@ -130,7 +133,7 @@ export default function RegistrationForm() {
   }
 
   return (
-    <section className="container-page grid min-h-[65vh] place-items-center py-12">
+    <section className="container-page grid min-h-[65vh] place-items-center py-6 sm:py-8">
 
       {/* Toast notification */}
       <AdminToast
@@ -145,21 +148,21 @@ export default function RegistrationForm() {
       <form
         method="post"
         onSubmit={submit}
-        className="card w-full max-w-md p-7"
+        className="card grid w-full max-w-2xl grid-cols-1 gap-x-5 gap-y-3 p-5 sm:grid-cols-2 sm:p-6"
       >
 
         {/* Heading */}
-        <p className="font-bold uppercase tracking-widest text-blue-700">
+        <p className="col-span-full font-bold uppercase tracking-widest text-blue-700">
           Join ProofMesh
         </p>
 
-        <h1 className="mt-2 text-3xl font-black">
+        <h1 className="col-span-full text-2xl font-black">
           Create Account
         </h1>
 
         {/* Account Role */}
-        <label className="mt-5 block text-sm font-bold">
-          Account Role
+        <label className="col-span-full block text-sm font-bold">
+          Account Role<span className="required-indicator" aria-hidden="true">*</span>
 
           <select
             name="role"
@@ -176,7 +179,7 @@ export default function RegistrationForm() {
           </select>
         </label>
         {form.role === "manufacturer" && (
-          <p className="mt-2 text-xs text-gray-600">
+          <p className="col-span-full text-xs text-gray-600">
             Manufacturer accounts can manage their own company&apos;s products
             and batches. Platform owner access is assigned separately.
           </p>
@@ -184,15 +187,15 @@ export default function RegistrationForm() {
 
         {/* Demo mode information */}
         {DEMO_MODE && (
-          <p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">
+          <p className="col-span-full rounded-lg bg-blue-50 p-3 text-xs text-blue-900">
             Demo mode is enabled. Accounts and passwords are stored locally
             in this browser.
           </p>
         )}
 
         {/* Username */}
-        <label className="mt-5 block text-sm font-bold">
-          Username
+        <label className="block text-sm font-bold">
+          Username<span className="required-indicator" aria-hidden="true">*</span>
 
           <input
             required
@@ -207,8 +210,8 @@ export default function RegistrationForm() {
         </label>
 
         {/* Email */}
-        <label className="mt-4 block text-sm font-bold">
-          Email Address
+        <label className="block text-sm font-bold">
+          Email Address<span className="required-indicator" aria-hidden="true">*</span>
 
           <input
             required
@@ -222,8 +225,8 @@ export default function RegistrationForm() {
           />
         </label>
 
-        <label className="mt-4 block text-sm font-bold">
-          Phone Number
+        <label className="block text-sm font-bold">
+          Phone Number<span className="required-indicator" aria-hidden="true">*</span>
           <input
             required
             name="phone_number"
@@ -237,8 +240,8 @@ export default function RegistrationForm() {
           />
         </label>
 
-        <label className="mt-4 block text-sm font-bold">
-          Company Name
+        <label className="block text-sm font-bold">
+          Company Name<span className="required-indicator" aria-hidden="true">*</span>
           <input
             required
             name="company_name"
@@ -255,41 +258,69 @@ export default function RegistrationForm() {
         </label>
 
         {/* Password */}
-        <label className="mt-4 block text-sm font-bold">
-          Password
-
-          <input
-            required
-            type="password"
-            name="password"
-            minLength={8}
-            autoComplete="new-password"
-            className="field mt-2"
-            placeholder="Minimum 8 characters"
-            value={form.password}
-            onChange={handleChange}
-          />
-        </label>
+        <div className="min-w-0">
+          <label className="block text-sm font-bold" htmlFor="register-password">
+            Password<span className="required-indicator" aria-hidden="true">*</span>
+          </label>
+          <div className="relative mt-2">
+            <input
+              id="register-password"
+              required
+              type={showPassword ? "text" : "password"}
+              name="password"
+              minLength={8}
+              autoComplete="new-password"
+              className="field pr-11"
+              placeholder="Minimum 8 characters"
+              value={form.password}
+              onChange={handleChange}
+            />
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </div>
 
         {/* Confirm Password */}
-        <label className="mt-4 block text-sm font-bold">
-          Confirm Password
-
-          <input
-            required
-            type="password"
-            name="confirmPassword"
-            minLength={8}
-            autoComplete="new-password"
-            className="field mt-2"
-            placeholder="Re-enter password"
-            value={form.confirmPassword}
-            onChange={handleChange}
-          />
-        </label>
+        <div className="min-w-0">
+          <label className="block text-sm font-bold" htmlFor="register-confirm-password">
+            Confirm Password<span className="required-indicator" aria-hidden="true">*</span>
+          </label>
+          <div className="relative mt-2">
+            <input
+              id="register-confirm-password"
+              required
+              type={showConfirmPassword ? "text" : "password"}
+              name="confirmPassword"
+              minLength={8}
+              autoComplete="new-password"
+              className="field pr-11"
+              placeholder="Re-enter password"
+              value={form.confirmPassword}
+              onChange={handleChange}
+            />
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setShowConfirmPassword((visible) => !visible)}
+              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              aria-pressed={showConfirmPassword}
+              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </div>
 
         {/* Selected Role */}
-        <div className="mt-4 rounded-lg bg-gray-50 p-3">
+        <div className="col-span-full rounded-lg bg-gray-50 p-3">
           <p className="text-sm text-gray-600">
             Account role
           </p>
@@ -303,7 +334,7 @@ export default function RegistrationForm() {
         <button
           type="submit"
           disabled={busy}
-          className="btn-primary mt-6 w-full disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-primary col-span-full w-full disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy
             ? "Creating account..."
@@ -311,7 +342,7 @@ export default function RegistrationForm() {
         </button>
 
         {/* Login */}
-        <p className="muted mt-5 text-center text-sm">
+        <p className="muted col-span-full text-center text-sm">
           Already registered?{" "}
 
           <Link

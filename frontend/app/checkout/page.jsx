@@ -162,7 +162,7 @@ function CheckoutPageContent() {
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-bold">
-              Full name
+              Full name<span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 className="field mt-2"
@@ -175,7 +175,7 @@ function CheckoutPageContent() {
             </label>
 
             <label className="block text-sm font-bold">
-              Phone number
+              Phone number<span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 type="tel"
@@ -189,7 +189,7 @@ function CheckoutPageContent() {
             </label>
 
             <label className="block text-sm font-bold sm:col-span-2">
-              Address line 1
+              Address line 1<span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 className="field mt-2"
@@ -214,7 +214,7 @@ function CheckoutPageContent() {
             </label>
 
             <label className="block text-sm font-bold">
-              City
+              City<span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 className="field mt-2"
@@ -227,7 +227,7 @@ function CheckoutPageContent() {
             </label>
 
             <label className="block text-sm font-bold">
-              State
+              State<span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 className="field mt-2"
@@ -240,7 +240,7 @@ function CheckoutPageContent() {
             </label>
 
             <label className="block text-sm font-bold sm:col-span-2">
-              Postal code
+              Postal code<span className="required-indicator" aria-hidden="true">*</span>
               <input
                 required
                 className="field mt-2"
