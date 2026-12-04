@@ -267,7 +267,7 @@ export default function ScanQrPage() {
             htmlFor="manual-batch-id"
             className="mt-5 block text-sm font-bold"
           >
-            Batch ID
+            Batch ID<span className="required-indicator" aria-hidden="true">*</span>
           </label>
           <input
             id="manual-batch-id"

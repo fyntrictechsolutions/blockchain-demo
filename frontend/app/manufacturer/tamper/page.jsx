@@ -3,26 +3,30 @@
 import { useEffect, useState } from "react";
 import { AdminNotice, AdminPageHeader } from "../components/AdminOrders";
 import { getRegisteredBatches } from "../../../services/productService";
+import { tamperTestCertificate } from "../../../services/productService";
 import { tamperDemoTestCertificate } from "../../../services/demoDataService";
 import { DEMO_MODE } from "../../../services/dataMode";
 import useDemoDataVersion from "../../../services/useDemoDataVersion";
 import { getAccessToken } from "../../../services/authService";
+import RoleRouteGuard from "../../../components/RoleRouteGuard";
 
 function isDesignatedTestBatch(batch) {
   return (
     batch.is_test_batch === true ||
+    batch.batch_is_test === true ||
     batch.isTestBatch === true ||
     batch.test_batch === true ||
     String(batch.environment || "").toLowerCase() === "test"
   );
 }
 
-export default function AdminTamperPage() {
+function TamperSimulationContent() {
   const [testBatches, setTestBatches] = useState([]);
   const [selectedBatch, setSelectedBatch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [tampering, setTampering] = useState(false);
+  const [replacementFile, setReplacementFile] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
   const dataVersion = useDemoDataVersion();
@@ -51,10 +55,19 @@ export default function AdminTamperPage() {
   }, [dataVersion]);
 
   const runDemoTamper = async () => {
-    if (!DEMO_MODE || !selectedBatch) return;
+    if (!selectedBatch) return;
     setTampering(true);
     setMessage("");
     try {
+      if (!DEMO_MODE) {
+        if (!replacementFile) throw new Error("Select a modified PDF replacement.");
+        await tamperTestCertificate(selectedBatch, replacementFile, getAccessToken());
+        setMessage(
+          "The test PDF was replaced on the backend. The original on-chain certificate hash was not changed.",
+        );
+        setMessageType("warning");
+        return;
+      }
       await tamperDemoTestCertificate(selectedBatch);
       setMessage(
         "The designated demo PDF was modified in this browser. No certificate verification or blockchain transaction was performed.",
@@ -120,17 +133,30 @@ export default function AdminTamperPage() {
           </label>
         )}
 
+        {!DEMO_MODE && (
+          <label className="mt-5 block text-sm font-medium text-gray-700">
+            Modified PDF
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3"
+              onChange={(event) => setReplacementFile(event.target.files?.[0] || null)}
+              disabled={!selectedBatch}
+            />
+          </label>
+        )}
+
         <button
           type="button"
           onClick={runDemoTamper}
-          disabled={!DEMO_MODE || !selectedBatch || loading || tampering}
+          disabled={!selectedBatch || loading || tampering || (!DEMO_MODE && !replacementFile)}
           className="mt-4 rounded-lg bg-red-600 px-5 py-3 font-semibold text-white text-opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {tampering
-            ? "Updating local test PDF..."
+            ? "Updating test PDF..."
             : DEMO_MODE
               ? "Modify test PDF locally (demo)"
-              : "Tamper simulation unavailable"}
+              : "Replace test certificate PDF"}
         </button>
 
         <div className="mt-5">
@@ -146,5 +172,13 @@ export default function AdminTamperPage() {
         </div>
       </section>
     </>
+  );
+}
+
+export default function ManufacturerTamperPage() {
+  return (
+    <RoleRouteGuard allowedRoles={["manufacturer"]} requireOwner>
+      <TamperSimulationContent />
+    </RoleRouteGuard>
   );
 }

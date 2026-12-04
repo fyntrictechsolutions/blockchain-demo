@@ -15,8 +15,8 @@ export default function SiteLayout({ children }) {
     pathname === "/register" ||
     pathname === "/change-password" ||
     pathname === "/forgot-password" ||
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/") ||
+    pathname === "/manufacturer" ||
+    pathname.startsWith("/manufacturer/") ||
     pathname === "/buyer" ||
     (isAuthenticated &&
       role === "buyer" &&

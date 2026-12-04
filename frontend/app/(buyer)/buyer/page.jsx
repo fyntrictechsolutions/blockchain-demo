@@ -150,7 +150,7 @@ function BuyerDashboardContent() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-      <div className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
+      <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-5">
           {loadError && (
             <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
               Unable to load your dashboard data: {loadError}
@@ -221,18 +221,18 @@ function BuyerDashboardContent() {
               return (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
                 >
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-slate-500">
                       {item.title}
                     </p>
-                    <div className={`rounded-xl p-2.5 ${item.color}`}>
-                      <Icon size={21} />
+                    <div className={`rounded-xl p-2 ${item.color}`}>
+                      <Icon size={19} />
                     </div>
                   </div>
 
-                  <h3 className="mt-4 text-3xl font-bold text-slate-900">
+                  <h3 className="mt-2 text-2xl font-bold text-slate-900">
                     {item.value}
                   </h3>
 
@@ -245,26 +245,26 @@ function BuyerDashboardContent() {
           </section>
 
           {/* Blockchain Verification */}
-          <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 to-blue-900 p-6 text-white sm:p-8">
-            <div className="grid gap-6 lg:grid-cols-2 lg:items-center">
+          <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 to-blue-900 p-5 text-white sm:p-6">
+            <div className="grid gap-4 lg:grid-cols-2 lg:items-center">
 
               <div>
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-blue-100">
+                <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-blue-100">
                   <ShieldCheck size={15} />
                   {DEMO_MODE ? "DEMO PASSPORT WORKFLOW" : "BLOCKCHAIN PROTECTION"}
                 </div>
 
-                <h2 className="text-2xl font-bold sm:text-3xl">
+                <h2 className="text-xl font-bold sm:text-2xl">
                   Verify Your Steel Passport
                 </h2>
 
-                <p className="mt-3 max-w-md text-sm leading-6 text-blue-100">
+                <p className="mt-2 max-w-md text-sm leading-5 text-blue-100">
                   {DEMO_MODE
                     ? "Explore public batch passports using locally stored demo data. Certificate and blockchain verification are unavailable."
                     : "Check whether a steel certificate is authentic. Verify its document fingerprint directly against the blockchain."}
                 </p>
 
-                <div className="mt-5 flex flex-wrap gap-3 text-xs text-blue-100">
+                <div className="mt-3 flex flex-wrap gap-3 text-xs text-blue-100">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 size={15} />
                     {DEMO_MODE ? "Local test files only" : "Tamper detection"}
@@ -278,7 +278,7 @@ function BuyerDashboardContent() {
 
               <form
                 onSubmit={handleSearch}
-                className="rounded-2xl bg-white p-5 text-slate-800 shadow-xl"
+                className="rounded-2xl bg-white p-4 text-slate-800 shadow-xl"
               >
                 <h3 className="font-bold">
                   Search by Batch ID
@@ -288,7 +288,7 @@ function BuyerDashboardContent() {
                   Enter the batch code to view its passport.
                 </p>
 
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-3 focus-within:border-blue-500">
+                <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 focus-within:border-blue-500">
                   <Search size={19} className="text-slate-400" />
                   <input
                     type="text"
@@ -302,7 +302,7 @@ function BuyerDashboardContent() {
                 <button
                   type="submit"
                   disabled={!batchCode.trim()}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ShieldCheck size={18} />
                   {DEMO_MODE ? "View Demo Passport" : "Verify Steel Passport"}
@@ -321,7 +321,7 @@ function BuyerDashboardContent() {
 
           {/* Quick Links */}
           <section>
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
                   Quick Access
@@ -367,7 +367,7 @@ function BuyerDashboardContent() {
           {/* Recent Orders */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-            <div className="flex items-center justify-between border-b border-slate-100 p-5 sm:p-6">
+            <div className="flex items-center justify-between border-b border-slate-100 p-4">
               <div>
                 <h2 className="font-bold text-slate-900">
                   Recent Orders
@@ -390,34 +390,34 @@ function BuyerDashboardContent() {
               <table className="w-full min-w-[750px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-6 py-4">Order ID</th>
-                    <th className="px-6 py-4">Product</th>
-                    <th className="px-6 py-4">Quantity</th>
-                    <th className="px-6 py-4">Batch ID</th>
-                    <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4">Date</th>
+                    <th className="px-4 py-2">Order ID</th>
+                    <th className="px-4 py-2">Product</th>
+                    <th className="px-4 py-2">Quantity</th>
+                    <th className="px-4 py-2">Batch ID</th>
+                    <th className="px-4 py-2">Status</th>
+                    <th className="px-4 py-2">Date</th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
                   {recentOrders.length ? recentOrders.map((order) => (
                     <tr key={order.id} className="hover:bg-slate-50">
-                      <td className="px-6 py-4 font-semibold text-slate-800">
+                      <td className="px-4 py-2 font-semibold text-slate-800">
                         {order.id}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-2">
                         <p className="font-medium">{order.product}</p>
                         <p className="text-xs text-slate-500">
                           {order.grade}
                         </p>
                       </td>
 
-                      <td className="px-6 py-4 text-slate-600">
+                      <td className="px-4 py-2 text-slate-600">
                         {order.quantity}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-2">
                         {order.batch ? (
                           <Link
                             href={`/passport/${encodeURIComponent(order.batch)}`}
@@ -430,7 +430,7 @@ function BuyerDashboardContent() {
                         )}
                       </td>
 
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-2">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             order.status === "Delivered"
@@ -444,7 +444,7 @@ function BuyerDashboardContent() {
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-slate-500">
+                      <td className="px-4 py-2 text-slate-500">
                         {order.date}
                       </td>
                     </tr>

@@ -4,20 +4,32 @@
 import {
     createContext,
     useContext,
+    useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
+import { DEMO_MODE } from "../services/dataMode";
 
 const CartContext = createContext(null);
 
 export function getCartKey(item) {
-    return item.cartKey || `${item.id}::${item.grade || item.steelGrade || ""}`;
+    const batchId = item.batchId ?? item.batch_id ?? "";
+    return item.cartKey || (batchId
+        ? `${item.id}::${batchId}::${item.grade || item.steelGrade || ""}`
+        : `${item.id}::${item.grade || item.steelGrade || ""}`);
 }
 
 export function CartProvider({ children }) {
     const [cartItems, setCartItems] = useState([]);
     const [cartLoaded, setCartLoaded] = useState(false);
+    const cartItemsRef = useRef([]);
+
+    const replaceCartItems = useCallback((items) => {
+        cartItemsRef.current = items;
+        setCartItems(items);
+    }, []);
 
     useEffect(() => {
         Promise.resolve().then(() => {
@@ -28,10 +40,10 @@ export function CartProvider({ children }) {
             } catch {
                 savedItems = [];
             }
-            setCartItems(Array.isArray(savedItems) ? savedItems : []);
+            replaceCartItems(Array.isArray(savedItems) ? savedItems : []);
             setCartLoaded(true);
         });
-    }, []);
+    }, [replaceCartItems]);
 
     useEffect(() => {
         if (!cartLoaded) return;
@@ -41,61 +53,139 @@ export function CartProvider({ children }) {
         );
     }, [cartItems, cartLoaded]);
 
-    // 3. Add product to cart
     const addToCart = (product, quantity = 1) => {
-        setCartItems((current) => {
-            const cartKey = `${product.id}::${product.grade || product.steelGrade || ""}`;
+        if (DEMO_MODE) {
+            return {
+                ok: false,
+                error: "Live batch inventory is unavailable in demo mode.",
+            };
+        }
+        const batchId = product.batchId ?? product.batch_id;
+        const availableQuantity = Number(
+            product.availableQuantity ?? product.batch_available_quantity,
+        );
+        const requestedQuantity = Number(quantity);
+        if (!batchId) {
+            return { ok: false, error: "Select a registered batch before adding this product." };
+        }
+        if (!Number.isFinite(availableQuantity) || availableQuantity <= 0) {
+            return { ok: false, error: "This batch has no available stock." };
+        }
+        if (!Number.isFinite(requestedQuantity) || requestedQuantity <= 0) {
+            return { ok: false, error: "Enter a valid order quantity." };
+        }
 
-            const found = current.find(
-                (item) => getCartKey(item) === cartKey
-            );
+        const productWithBatch = {
+            ...product,
+            batchId: String(batchId),
+            batchCode: product.batchCode || product.batch_code || "",
+            availableQuantity,
+            stockAvailable: true,
+        };
+        const cartKey = getCartKey(productWithBatch);
+        const current = cartItemsRef.current;
+        const found = current.find((item) => getCartKey(item) === cartKey);
+        const totalQuantity = (Number(found?.quantity) || 0) + requestedQuantity;
+        if (totalQuantity > availableQuantity) {
+            return {
+                ok: false,
+                error: `Only ${availableQuantity} tonnes are currently available in this batch.`,
+            };
+        }
 
-            return found
+        replaceCartItems(
+            found
                 ? current.map((item) =>
                     getCartKey(item) === cartKey
-                        ? {
-                            ...item,
-                            quantity: Math.min(
-                                100,
-                                item.quantity + quantity
-                            ),
-                        }
+                        ? { ...item, ...productWithBatch, cartKey, quantity: totalQuantity }
                         : item
                 )
-                : [...current, { ...product, cartKey, quantity }];
-        });
+                : [...current, { ...productWithBatch, cartKey, quantity: requestedQuantity }],
+        );
+        return { ok: true };
     };
 
-    // 4. Update product quantity
     const updateQuantity = (id, quantity) => {
-        setCartItems((current) =>
-            current.map((item) =>
-                getCartKey(item) === id
-                    ? {
-                        ...item,
-                        quantity: Math.max(
-                            1,
-                            Number(quantity) || 1
-                        ),
-                    }
-                    : item
-            )
+        const current = cartItemsRef.current;
+        const item = current.find((entry) => getCartKey(entry) === id);
+        const requestedQuantity = Number(quantity);
+        const availableQuantity = Number(item?.availableQuantity);
+        if (!item || !Number.isFinite(requestedQuantity) || requestedQuantity <= 0) {
+            return { ok: false, error: "Enter a valid order quantity." };
+        }
+        if (
+            item.stockAvailable === false ||
+            !Number.isFinite(availableQuantity) ||
+            requestedQuantity > availableQuantity
+        ) {
+            return {
+                ok: false,
+                error: "Order quantity cannot exceed this batch's available stock.",
+            };
+        }
+
+        replaceCartItems(
+            current.map((entry) =>
+                getCartKey(entry) === id
+                    ? { ...entry, quantity: requestedQuantity }
+                    : entry
+            ),
         );
+        return { ok: true };
     };
 
-    // 5. Remove product from cart
     const removeFromCart = (id) => {
-        setCartItems((current) =>
-            current.filter((item) => getCartKey(item) !== id)
+        replaceCartItems(
+            cartItemsRef.current.filter((item) => getCartKey(item) !== id),
         );
     };
 
-    // 6. Clear entire cart
     const clearCart = () => {
-        setCartItems([]);
+        replaceCartItems([]);
     };
 
-    // 7. Calculate cart total
+    const refreshCartAvailability = useCallback(
+        (batches) => {
+            const byId = new Map();
+            const byCode = new Map();
+            for (const batch of batches) {
+                const id = batch.batchId ?? batch.id ?? batch.batch_id;
+                const code = batch.batchCode ?? batch.batch_code;
+                if (id !== undefined && id !== null) byId.set(String(id), batch);
+                if (code) byCode.set(String(code), batch);
+            }
+
+            replaceCartItems(
+                cartItemsRef.current.map((item) => {
+                    const batch =
+                        byId.get(String(item.batchId ?? item.batch_id ?? "")) ||
+                        byCode.get(String(item.batchCode ?? item.batch_code ?? ""));
+                    if (!batch) return { ...item, stockAvailable: false };
+                    const availableQuantity = Number(
+                        batch.availableQuantity ?? batch.batch_available_quantity,
+                    );
+                    return {
+                        ...item,
+                        batchId: String(batch.batchId ?? batch.id ?? batch.batch_id),
+                        batchCode: batch.batchCode ?? batch.batch_code ?? item.batchCode,
+                        availableQuantity,
+                        originalQuantity:
+                            batch.originalQuantity ??
+                            batch.batch_quantity ??
+                            item.originalQuantity,
+                        orderedQuantity:
+                            batch.orderedQuantity ??
+                            batch.batch_ordered_quantity ??
+                            item.orderedQuantity,
+                        stockAvailable:
+                            Number.isFinite(availableQuantity) && availableQuantity > 0,
+                    };
+                }),
+            );
+        },
+        [replaceCartItems],
+    );
+
     const total = useMemo(
         () =>
             cartItems.reduce(
@@ -108,15 +198,16 @@ export function CartProvider({ children }) {
         [cartItems]
     );
 
-    // 8. Provide cart data to components
     return (
         <CartContext.Provider
             value={{
                 cartItems,
+                cartLoaded,
                 addToCart,
                 updateQuantity,
                 removeFromCart,
                 clearCart,
+                refreshCartAvailability,
                 total,
             }}
         >
@@ -125,7 +216,6 @@ export function CartProvider({ children }) {
     );
 }
 
-// 9. Custom hook
 export function useCart() {
 
     const value = useContext(CartContext);

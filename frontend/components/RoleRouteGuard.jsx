@@ -5,12 +5,18 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import useAuth from "../services/useAuth";
 
-export default function RoleRouteGuard({ allowedRoles, children }) {
-  const { ready, isAuthenticated, role } = useAuth();
+export default function RoleRouteGuard({
+  allowedRoles,
+  requireOwner = false,
+  children,
+}) {
+  const { ready, isAuthenticated, role, user } = useAuth();
   const router = useRouter();
 
   const authorized =
-    isAuthenticated && allowedRoles.includes(role);
+    isAuthenticated &&
+    allowedRoles.includes(role) &&
+    (!requireOwner || user?.is_owner === true);
 
   useEffect(() => {
     if (!ready) return;
@@ -21,7 +27,9 @@ export default function RoleRouteGuard({ allowedRoles, children }) {
     }
 
     if (!authorized) {
-      router.replace(role === "admin" ? "/admin" : "/buyer");
+      router.replace(
+        role === "manufacturer" ? "/manufacturer" : "/buyer",
+      );
     }
   }, [ready, isAuthenticated, authorized, role, router]);
 

@@ -69,11 +69,11 @@ export default function AdminSettingsPage() {
     <>
       <AdminPageHeader
         title="Settings"
-        description="Review available Admin and company profile information."
+        description="Review your Manufacturer and company profile information."
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-xl font-bold text-gray-900">Admin Profile</h2>
+          <h2 className="text-xl font-bold text-gray-900">Manufacturer Profile</h2>
           <p className="mt-1 text-sm text-gray-500">
             Read-only profile information returned at sign-in.
           </p>

@@ -1,7 +1,6 @@
 import { pbkdf2Async } from "@noble/hashes/pbkdf2";
 import { sha256 } from "@noble/hashes/sha2";
 import { clearDemoCertificates, deleteDemoCertificate, getDemoCertificate, saveDemoCertificate } from "./demoCertificateStorage";
-import { DEMO_ADMIN_SETUP_ENABLED } from "./dataMode";
 
 const STORAGE_KEY = "proofmesh-demo-data-v1";
 const ACCOUNTS_STORAGE_KEY = "proofmesh-demo-accounts-v1";
@@ -174,8 +173,8 @@ function normalizeRole(role) {
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
-  return normalized === "manufacturer" || normalized === "administrator"
-    ? "admin"
+  return normalized === "administrator" || normalized === "admin"
+    ? "manufacturer"
     : normalized;
 }
 
@@ -209,7 +208,7 @@ function getIdentity() {
 function assertCanManageProduct(product) {
   const identity = getIdentity();
   if (
-    identity.role !== "admin" ||
+    identity.role !== "manufacturer" ||
     !identity.id ||
     product.ownerId !== identity.id
   ) {
@@ -281,7 +280,7 @@ function findBatch(store, id) {
 function filterProductsForOwner(products, ownerScoped) {
   if (!ownerScoped) return products;
   const identity = getIdentity();
-  if (identity.role === "admin" && identity.id) {
+  if (identity.role === "manufacturer" && identity.id) {
     return products.filter((product) => product.ownerId === identity.id);
   }
   return [];
@@ -408,8 +407,8 @@ export function createDemoProduct(payload) {
   if (!Number.isFinite(product.pricePerTonne) || product.pricePerTonne < 0) {
     throw new Error("Product price must be a non-negative number.");
   }
-  if (identity.role !== "admin" || !identity.id) {
-    throw new Error("Only signed-in Admin accounts can create products.");
+  if (identity.role !== "manufacturer" || !identity.id) {
+    throw new Error("Only signed-in Manufacturer accounts can create products.");
   }
 
   return updateStore((store) => {
@@ -573,7 +572,7 @@ export function getDemoBatches({ ownerScoped = true, includeArchived = true } = 
   let batches = store.batches;
   if (ownerScoped) {
     const identity = getIdentity();
-    if (identity.role === "admin" && identity.id) {
+    if (identity.role === "manufacturer" && identity.id) {
       const productIds = new Set(
         store.products
           .filter((product) => product.ownerId === identity.id)
@@ -840,7 +839,7 @@ function getPublicUser(user) {
 
 export function getDemoUsers() {
   const identity = getIdentity();
-  if (identity.role !== "admin") return [];
+  if (identity.role !== "manufacturer") return [];
   readStore();
   return readDemoAccountsStorage().map(getPublicUser);
 }
@@ -927,8 +926,8 @@ async function createDemoAccount(details, role) {
   if (password.length < 8) {
     throw new Error("Password must contain at least 8 characters.");
   }
-  if (!["buyer", "admin"].includes(role)) {
-    throw new Error("Choose either the Admin or Buyer role.");
+  if (!["buyer", "manufacturer"].includes(role)) {
+    throw new Error("Choose either the Manufacturer or Buyer role.");
   }
   const companyName = String(details.company_name || "").trim();
   const accounts = readDemoAccountsStorage();
@@ -951,7 +950,7 @@ async function createDemoAccount(details, role) {
     name: username,
     email,
     role,
-    company_name: role === "admin" ? companyName : "",
+    company_name: role === "manufacturer" ? companyName : "",
     account_status: "active",
     passwordSalt,
     passwordHash,
@@ -967,23 +966,10 @@ async function createDemoAccount(details, role) {
 
 export async function registerDemoUser(details) {
   const requestedRole = normalizeRole(details.role);
-  if (!["buyer", "admin"].includes(requestedRole)) {
-    throw new Error("Choose either the Admin or Buyer role.");
+  if (!["buyer", "manufacturer"].includes(requestedRole)) {
+    throw new Error("Choose either the Manufacturer or Buyer role.");
   }
   return createDemoAccount(details, requestedRole);
-}
-
-export async function registerDemoAdmin(details) {
-  if (
-    typeof window === "undefined" ||
-    !DEMO_ADMIN_SETUP_ENABLED ||
-    !["localhost", "127.0.0.1"].includes(window.location.hostname)
-  ) {
-    throw new Error(
-      "Demo Admin setup is only available on localhost when explicitly enabled.",
-    );
-  }
-  return createDemoAccount(details, "admin");
 }
 
 export async function authenticateDemoUser(credentials) {
@@ -1102,8 +1088,8 @@ export async function changeDemoPassword(details) {
   }
 
   const identity = getIdentity();
-  if (!identity.id || !["admin", "buyer"].includes(identity.role)) {
-    throw new Error("Sign in with an Admin or Buyer account to change your password.");
+  if (!identity.id || !["manufacturer", "buyer"].includes(identity.role)) {
+    throw new Error("Sign in with a Manufacturer or Buyer account to change your password.");
   }
   readStore();
   const accounts = readDemoAccountsStorage();
@@ -1205,7 +1191,7 @@ export function createDemoOrder(items, deliveryAddress = {}) {
 export function getDemoOrders() {
   const store = readStore();
   const identity = getIdentity();
-  if (identity.role === "admin") {
+  if (identity.role === "manufacturer") {
     const productIds = new Set(
       store.products
         .filter((product) => product.ownerId === identity.id)
@@ -1230,10 +1216,10 @@ export function updateDemoOrder(id, changes) {
         .filter((product) => product.ownerId === identity.id)
         .map((product) => product.id),
     );
-    const isAdminOrder =
-      identity.role === "admin" &&
+    const isManufacturerOrder =
+      identity.role === "manufacturer" &&
       order.items.some((item) => productIds.has(item.productId));
-    if (!isAdminOrder && !(identity.role === "buyer" && order.buyerId === identity.id)) {
+    if (!isManufacturerOrder && !(identity.role === "buyer" && order.buyerId === identity.id)) {
       throw new Error("You do not have permission to update this demo order.");
     }
     if (Object.hasOwn(changes, "status")) {
@@ -1252,8 +1238,8 @@ export function updateDemoOrder(id, changes) {
 
 export function deliverDemoOrder(id) {
   const identity = getIdentity();
-  if (identity.role !== "admin" || !identity.id) {
-    throw new Error("Only an Admin account can mark an order delivered.");
+  if (identity.role !== "manufacturer" || !identity.id) {
+    throw new Error("Only a Manufacturer account can mark an order delivered.");
   }
   return updateStore((store) => {
     const order = store.orders.find((item) => item.id === String(id));
@@ -1289,10 +1275,10 @@ export function deleteDemoOrder(id) {
         .filter((product) => product.ownerId === identity.id)
         .map((product) => product.id),
     );
-    const isAdminOrder =
-      identity.role === "admin" &&
+    const isManufacturerOrder =
+      identity.role === "manufacturer" &&
       order.items.some((item) => productIds.has(item.productId));
-    if (!isAdminOrder && !(identity.role === "buyer" && order.buyerId === identity.id)) {
+    if (!isManufacturerOrder && !(identity.role === "buyer" && order.buyerId === identity.id)) {
       throw new Error("You do not have permission to remove this demo order.");
     }
     store.orders = store.orders.filter((item) => item.id !== String(id));
@@ -1303,14 +1289,14 @@ export function deleteDemoOrder(id) {
 
 export function getDemoActivity() {
   const identity = getIdentity();
-  if (identity.role !== "admin") return [];
+  if (identity.role !== "manufacturer") return [];
   return readStore().activity.map((item) => ({ ...item }));
 }
 
 export function getDemoDashboardStats() {
   const identity = getIdentity();
-  if (identity.role !== "admin" || !identity.id) {
-    throw new Error("Admin access is required to load dashboard statistics.");
+  if (identity.role !== "manufacturer" || !identity.id) {
+    throw new Error("Manufacturer access is required to load dashboard statistics.");
   }
   const store = readStore();
   const ownedProducts = store.products.filter(

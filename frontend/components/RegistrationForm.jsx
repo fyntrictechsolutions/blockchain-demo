@@ -4,46 +4,37 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 
-import AdminToast from "../app/admin/components/AdminToast";
+import AdminToast from "../app/manufacturer/components/AdminToast";
 
 import {
   loginUser,
-  registerDemoAdmin,
+  normalizeRole,
   registerUser,
   saveAuthSession,
 } from "../services/authService";
 
 import { DEMO_MODE } from "../services/dataMode";
 
-export default function RegistrationForm({ mode = "buyer" }) {
+export default function RegistrationForm() {
   const router = useRouter();
-  const isAdminSetupRequested = mode === "admin";
 
   const [form, setForm] = useState({
     username: "",
     email: "",
     password: "",
     confirmPassword: "",
-    role: mode === "admin" ? "admin" : "buyer",
+    role: "buyer",
+    phone_number: "",
     company_name: "",
   });
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // Explicit environment flag
-  const demoAdminFlag =
-    process.env.NEXT_PUBLIC_ENABLE_DEMO_ADMIN_SETUP === "true";
-
-  const isLocalhost =
-    typeof window !== "undefined" &&
-    ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
-  const isDemoAdminEnabled =
-    isAdminSetupRequested && isLocalhost && demoAdminFlag && DEMO_MODE;
-
-  const isAdminAccount = form.role === "admin";
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Handle input changes
   function handleChange(event) {
@@ -61,14 +52,6 @@ export default function RegistrationForm({ mode = "buyer" }) {
 
     setError("");
     setMessage("");
-
-    // Keep the separate Demo Admin setup route restricted to local development.
-    if (isAdminSetupRequested && !isDemoAdminEnabled) {
-      setError(
-        "Demo Admin setup is only available on localhost when explicitly enabled."
-      );
-      return;
-    }
 
     // Username validation
     if (form.username.trim().length < 3) {
@@ -94,8 +77,22 @@ export default function RegistrationForm({ mode = "buyer" }) {
       return;
     }
 
-    if (!["admin", "buyer"].includes(form.role)) {
-      setError("Choose either the Admin or Buyer role.");
+    if (!["buyer", "manufacturer"].includes(form.role)) {
+      setError("Choose Buyer or Manufacturer.");
+      return;
+    }
+    if (!form.phone_number.trim()) {
+      setError("Phone number is required.");
+      return;
+    }
+    const phone = form.phone_number.trim();
+    const digits = phone.replace(/\D/g, "");
+    if (!/^\+?[0-9().\-\s]+$/.test(phone) || digits.length < 7 || digits.length > 15) {
+      setError("Enter a valid phone number containing 7 to 15 digits.");
+      return;
+    }
+    if (!form.company_name.trim()) {
+      setError("Company name is required.");
       return;
     }
 
@@ -107,19 +104,13 @@ export default function RegistrationForm({ mode = "buyer" }) {
         email: form.email.trim(),
         password: form.password,
         role: form.role,
-        company_name: isAdminAccount
-          ? form.company_name.trim()
-          : "",
+        phone_number: form.phone_number.trim(),
+        company_name: form.company_name.trim(),
       };
 
-      let registeredUser;
-      if (isAdminSetupRequested) {
-        registeredUser = await registerDemoAdmin(details);
-      } else {
-        registeredUser = await registerUser(details);
-      }
+      const registeredUser = await registerUser(details);
 
-      if (registeredUser.role !== details.role) {
+      if (normalizeRole(registeredUser.role) !== normalizeRole(details.role)) {
         throw new Error("The registered account role did not match your selection.");
       }
 
@@ -130,7 +121,7 @@ export default function RegistrationForm({ mode = "buyer" }) {
       const user = saveAuthSession(session);
 
       setMessage("Account created successfully.");
-      router.replace(user.role === "admin" ? "/admin" : "/buyer");
+      router.replace(user.role === "manufacturer" ? "/manufacturer" : "/buyer");
     } catch (requestError) {
       setError(
         requestError.message ||
@@ -141,33 +132,8 @@ export default function RegistrationForm({ mode = "buyer" }) {
     }
   }
 
-  // Restrict separate Admin setup page
-  if (isAdminSetupRequested && !isDemoAdminEnabled) {
-    return (
-      <section className="container-page grid min-h-[65vh] place-items-center py-12">
-        <div className="card w-full max-w-md p-7">
-          <h1 className="text-2xl font-black">
-            Demo Admin Setup Unavailable
-          </h1>
-
-          <p className="muted mt-3 text-sm">
-            Demo Admin setup is only available on localhost
-            when explicitly enabled.
-          </p>
-
-          <Link
-            href="/login"
-            className="btn-primary mt-6 block text-center"
-          >
-            Back to Login
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section className="container-page grid min-h-[65vh] place-items-center py-12">
+    <section className="container-page grid min-h-[65vh] place-items-center py-6 sm:py-8">
 
       {/* Toast notification */}
       <AdminToast
@@ -182,63 +148,54 @@ export default function RegistrationForm({ mode = "buyer" }) {
       <form
         method="post"
         onSubmit={submit}
-        className="card w-full max-w-md p-7"
+        className="card grid w-full max-w-2xl grid-cols-1 gap-x-5 gap-y-3 p-5 sm:grid-cols-2 sm:p-6"
       >
 
         {/* Heading */}
-        <p className="font-bold uppercase tracking-widest text-blue-700">
+        <p className="col-span-full font-bold uppercase tracking-widest text-blue-700">
           Join ProofMesh
         </p>
 
-        <h1 className="mt-2 text-3xl font-black">
+        <h1 className="col-span-full text-2xl font-black">
           Create Account
         </h1>
 
         {/* Account Role */}
-        <label className="mt-5 block text-sm font-bold">
-          Account Role
+        <label className="col-span-full block text-sm font-bold">
+          Account Role<span className="required-indicator" aria-hidden="true">*</span>
 
           <select
             name="role"
             className="field mt-2"
             value={form.role}
-            disabled={isAdminSetupRequested}
             onChange={handleChange}
           >
             <option value="buyer">
               Buyer
             </option>
-            <option value="admin">
-              Admin (Manufacturer)
+            <option value="manufacturer">
+              Manufacturer / Admin
             </option>
           </select>
         </label>
-
-        {/* Separate demo setup information */}
-        {isAdminSetupRequested && isAdminAccount && (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
-            <p className="text-sm font-bold text-blue-900">
-              Local Demo Admin Setup
-            </p>
-
-            <p className="mt-1 text-xs text-blue-800">
-              This creates a local demo account, not a
-              production Admin account.
-            </p>
-          </div>
+        {form.role === "manufacturer" && (
+          <p className="col-span-full text-xs text-gray-600">
+            Manufacturer accounts can manage their own company&apos;s products
+            and batches. Platform owner access is assigned separately.
+          </p>
         )}
 
         {/* Demo mode information */}
-        {DEMO_MODE && !isAdminSetupRequested && (
-          <p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">
+        {DEMO_MODE && (
+          <p className="col-span-full rounded-lg bg-blue-50 p-3 text-xs text-blue-900">
             Demo mode is enabled. Accounts and passwords are stored locally
             in this browser.
           </p>
         )}
 
         {/* Username */}
-        <label className="mt-5 block text-sm font-bold">
-          Username
+        <label className="block text-sm font-bold">
+          Username<span className="required-indicator" aria-hidden="true">*</span>
 
           <input
             required
@@ -253,8 +210,8 @@ export default function RegistrationForm({ mode = "buyer" }) {
         </label>
 
         {/* Email */}
-        <label className="mt-4 block text-sm font-bold">
-          Email Address
+        <label className="block text-sm font-bold">
+          Email Address<span className="required-indicator" aria-hidden="true">*</span>
 
           <input
             required
@@ -268,66 +225,108 @@ export default function RegistrationForm({ mode = "buyer" }) {
           />
         </label>
 
+        <label className="block text-sm font-bold">
+          Phone Number<span className="required-indicator" aria-hidden="true">*</span>
+          <input
+            required
+            name="phone_number"
+            type="tel"
+            autoComplete="tel"
+            className="field mt-2"
+            maxLength={20}
+            placeholder="For example, +1 555 123 4567"
+            value={form.phone_number}
+            onChange={handleChange}
+          />
+        </label>
+
+        <label className="block text-sm font-bold">
+          Company Name<span className="required-indicator" aria-hidden="true">*</span>
+          <input
+            required
+            name="company_name"
+            autoComplete="organization"
+            className="field mt-2"
+            placeholder={
+              form.role === "manufacturer"
+                ? "For example: Kerala Steel Ltd"
+                : "For example: ABC Builders"
+            }
+            value={form.company_name}
+            onChange={handleChange}
+          />
+        </label>
+
         {/* Password */}
-        <label className="mt-4 block text-sm font-bold">
-          Password
-
-          <input
-            required
-            type="password"
-            name="password"
-            minLength={8}
-            autoComplete="new-password"
-            className="field mt-2"
-            placeholder="Minimum 8 characters"
-            value={form.password}
-            onChange={handleChange}
-          />
-        </label>
-
-        {/* Confirm Password */}
-        <label className="mt-4 block text-sm font-bold">
-          Confirm Password
-
-          <input
-            required
-            type="password"
-            name="confirmPassword"
-            minLength={8}
-            autoComplete="new-password"
-            className="field mt-2"
-            placeholder="Re-enter password"
-            value={form.confirmPassword}
-            onChange={handleChange}
-          />
-        </label>
-
-        {/* Optional company name for the separate demo setup flow */}
-        {isAdminSetupRequested && isAdminAccount && (
-          <label className="mt-4 block text-sm font-bold">
-            Company Name
-
+        <div className="min-w-0">
+          <label className="block text-sm font-bold" htmlFor="register-password">
+            Password<span className="required-indicator" aria-hidden="true">*</span>
+          </label>
+          <div className="relative mt-2">
             <input
-              name="company_name"
-              autoComplete="organization"
-              className="field mt-2"
-              placeholder="Enter company name"
-              value={form.company_name}
+              id="register-password"
+              required
+              type={showPassword ? "text" : "password"}
+              name="password"
+              minLength={8}
+              autoComplete="new-password"
+              className="field pr-11"
+              placeholder="Minimum 8 characters"
+              value={form.password}
               onChange={handleChange}
             />
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </div>
+
+        {/* Confirm Password */}
+        <div className="min-w-0">
+          <label className="block text-sm font-bold" htmlFor="register-confirm-password">
+            Confirm Password<span className="required-indicator" aria-hidden="true">*</span>
           </label>
-        )}
+          <div className="relative mt-2">
+            <input
+              id="register-confirm-password"
+              required
+              type={showConfirmPassword ? "text" : "password"}
+              name="confirmPassword"
+              minLength={8}
+              autoComplete="new-password"
+              className="field pr-11"
+              placeholder="Re-enter password"
+              value={form.confirmPassword}
+              onChange={handleChange}
+            />
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setShowConfirmPassword((visible) => !visible)}
+              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              aria-pressed={showConfirmPassword}
+              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </div>
 
         {/* Selected Role */}
-        <div className="mt-4 rounded-lg bg-gray-50 p-3">
+        <div className="col-span-full rounded-lg bg-gray-50 p-3">
           <p className="text-sm text-gray-600">
             Account role
           </p>
 
           <p className="mt-1 font-bold text-blue-800">
-            {isAdminAccount
-              ? "Admin (Manufacturer)"
-              : "Buyer"}
+            {form.role === "manufacturer" ? "Manufacturer" : "Buyer"}
           </p>
         </div>
 
@@ -335,7 +334,7 @@ export default function RegistrationForm({ mode = "buyer" }) {
         <button
           type="submit"
           disabled={busy}
-          className="btn-primary mt-6 w-full disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-primary col-span-full w-full disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy
             ? "Creating account..."
@@ -343,7 +342,7 @@ export default function RegistrationForm({ mode = "buyer" }) {
         </button>
 
         {/* Login */}
-        <p className="muted mt-5 text-center text-sm">
+        <p className="muted col-span-full text-center text-sm">
           Already registered?{" "}
 
           <Link

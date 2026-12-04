@@ -33,6 +33,16 @@ export const deliverOrder = (orderId, token) =>
     token,
   });
 
+export const cancelOrder = (orderId, token) =>
+  DEMO_MODE
+    ? Promise.reject(
+        new Error("Order cancellation requires the configured inventory API."),
+      )
+    : apiRequest(`/api/orders/${encodeURIComponent(orderId)}/cancel/`, {
+        method: "POST",
+        token,
+      });
+
 export const getPassport = (batchCode) =>
   DEMO_MODE
     ? Promise.resolve(getDemoPassport(batchCode))

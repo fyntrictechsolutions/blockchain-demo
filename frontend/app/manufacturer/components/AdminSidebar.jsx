@@ -21,14 +21,24 @@ import {
 } from "lucide-react";
 
 const menuItems = [
-  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
-  { name: "Products", href: "/admin/products", icon: Package },
-  { name: "Registered Batches", href: "/admin/batches", icon: Layers },
-  { name: "Orders", href: "/admin/orders", icon: ShoppingBag },
-  { name: "Tamper Simulation", href: "/admin/tamper", icon: ShieldAlert },
-  { name: "Blockchain Logs", href: "/admin/blockchain-logs", icon: Blocks },
-  { name: "Users", href: "/admin/users", icon: Users },
-  { name: "Settings", href: "/admin/settings", icon: Settings },
+  { name: "Dashboard", href: "/manufacturer", icon: LayoutDashboard },
+  { name: "Products", href: "/manufacturer/products", icon: Package },
+  { name: "Registered Batches", href: "/manufacturer/batches", icon: Layers },
+  { name: "Orders", href: "/manufacturer/orders", icon: ShoppingBag },
+  {
+    name: "Tamper Simulation",
+    href: "/manufacturer/tamper",
+    icon: ShieldAlert,
+    ownerOnly: true,
+  },
+  { name: "Blockchain Logs", href: "/manufacturer/blockchain-logs", icon: Blocks },
+  {
+    name: "Users",
+    href: "/manufacturer/users",
+    icon: Users,
+    ownerOnly: true,
+  },
+  { name: "Settings", href: "/manufacturer/settings", icon: Settings },
 ];
 
 export default function AdminSidebar() {
@@ -62,12 +72,12 @@ export default function AdminSidebar() {
             className="shrink-0 rounded-lg p-2 hover:bg-gray-100 lg:hidden"
             aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
             aria-expanded={sidebarOpen}
-            aria-controls="admin-navigation"
+            aria-controls="manufacturer-navigation"
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <span className="truncate text-sm font-bold text-gray-900 sm:text-base">
-           Admin
+            Manufacturer
           </span>
         </div>
 
@@ -120,26 +130,28 @@ export default function AdminSidebar() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-gray-900">PROOFMESH</h2>
-            <p className="text-[10px] text-gray-500">MART ADMIN PANEL</p>
+            <p className="text-[10px] text-gray-500">MANUFACTURER PANEL</p>
         
           </div>
         </div>
 
         <div className="px-5 py-3">
           <p className="text-[10px] font-semibold tracking-wider text-gray-400">
-            ADMIN MENU
+            MANUFACTURER MENU
           </p>
         </div>
 
         <nav
-          id="admin-navigation"
-          aria-label="Admin navigation"
+          id="manufacturer-navigation"
+          aria-label="Manufacturer navigation"
           className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3 lg:overflow-y-visible"
         >
-          {menuItems.map(({ name, href, icon: Icon }) => {
+          {menuItems
+            .filter(({ ownerOnly }) => !ownerOnly || user?.is_owner === true)
+            .map(({ name, href, icon: Icon }) => {
             const active =
               pathname === href ||
-              (href !== "/admin" && pathname.startsWith(`${href}/`));
+              (href !== "/manufacturer" && pathname.startsWith(`${href}/`));
             return (
               <Link
                 key={href}
