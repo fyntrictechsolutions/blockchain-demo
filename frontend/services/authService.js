@@ -3,7 +3,6 @@ import { DEMO_MODE } from "./dataMode";
 import {
   authenticateDemoUser,
   changeDemoPassword,
-  registerDemoAdmin as registerLocalDemoAdmin,
   registerDemoUser,
   requestDemoPasswordReset,
   resetDemoPassword,
@@ -18,8 +17,8 @@ export function normalizeRole(role) {
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
-  if (normalized === "manufacturer" || normalized === "administrator") {
-    return "admin";
+  if (normalized === "administrator" || normalized === "admin") {
+    return "manufacturer";
   }
   return normalized;
 }
@@ -41,10 +40,9 @@ export function getCurrentUser() {
 
   try {
     const user = JSON.parse(rawUser);
-    const role =
-      user.is_superuser === true || user.is_staff === true
-        ? "admin"
-        : normalizeRole(user.role || user.user_type || user.account_type);
+    const role = normalizeRole(
+      user.role || user.user_type || user.account_type,
+    );
     return { ...user, role };
   } catch {
     return null;
@@ -106,19 +104,16 @@ export function saveAuthSession(data) {
   }
 
   const rawUser = data.user || data.profile || {};
-  const role =
-    rawUser.is_superuser === true || rawUser.is_staff === true
-      ? "admin"
-      : normalizeRole(
-          rawUser.role ||
-            rawUser.user_type ||
-            rawUser.account_type ||
-            data.role ||
-            data.user_type,
-        );
-  if (!["admin", "buyer"].includes(role)) {
+  const role = normalizeRole(
+    rawUser.role ||
+      rawUser.user_type ||
+      rawUser.account_type ||
+      data.role ||
+      data.user_type,
+  );
+  if (!["buyer", "manufacturer"].includes(role)) {
     throw new Error(
-      "The login response must include an ADMIN or BUYER account role.",
+      "The login response must include a MANUFACTURER or BUYER account role.",
     );
   }
 
@@ -153,15 +148,14 @@ export function registerUser(details) {
     ? registerDemoUser(details)
     : apiRequest("/api/auth/register/", {
         method: "POST",
-        body: details,
+        body: {
+          ...details,
+          role: {
+            buyer: "BUYER",
+            manufacturer: "MANUFACTURER",
+          }[normalizeRole(details.role)] || details.role,
+        },
       });
-}
-
-export function registerDemoAdmin(details) {
-  if (!DEMO_MODE) {
-    throw new Error("Demo Admin setup is only available in demo mode.");
-  }
-  return registerLocalDemoAdmin(details);
 }
 
 export async function refreshAccessToken(refresh = getRefreshToken()) {

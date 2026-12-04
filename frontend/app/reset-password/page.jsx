@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { resetPassword } from "../../services/authService";
 
 function getLocationSearch() {
@@ -32,6 +33,10 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [visiblePasswords, setVisiblePasswords] = useState({
+    password: false,
+    confirmPassword: false,
+  });
   const email = form.email ?? params.get("email") ?? "";
   const token = form.token ?? params.get("token") ?? "";
 
@@ -64,24 +69,24 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <section className="container-page grid min-h-[65vh] place-items-center py-12">
-      <form onSubmit={submit} className="card w-full max-w-md p-7">
-        <p className="font-bold uppercase tracking-widest text-blue-700">
+    <section className="container-page grid min-h-[65vh] place-items-center py-6 sm:py-8">
+      <form onSubmit={submit} className="card grid w-full max-w-2xl grid-cols-1 gap-x-5 gap-y-3 p-5 sm:grid-cols-2 sm:p-6">
+        <p className="col-span-full font-bold uppercase tracking-widest text-blue-700">
           Account recovery
         </p>
-        <h1 className="mt-2 text-3xl font-black">Reset password</h1>
+        <h1 className="col-span-full text-2xl font-black">Reset password</h1>
         {error && (
-          <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert" className="col-span-full rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
         )}
         {message && (
-          <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+          <p role="status" className="col-span-full rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
             {message}
           </p>
         )}
-        <label className="mt-5 block text-sm font-bold">
-          Email address
+        <label className="block text-sm font-bold">
+          Email address<span className="required-indicator" aria-hidden="true">*</span>
           <input
             required
             type="email"
@@ -93,8 +98,8 @@ export default function ResetPasswordPage() {
             }
           />
         </label>
-        <label className="mt-4 block text-sm font-bold">
-          Reset code
+        <label className="block text-sm font-bold">
+          Reset code<span className="required-indicator" aria-hidden="true">*</span>
           <input
             required
             className="field mt-2"
@@ -104,41 +109,52 @@ export default function ResetPasswordPage() {
             }
           />
         </label>
-        <label className="mt-4 block text-sm font-bold">
-          New password
-          <input
-            required
-            minLength={8}
-            type="password"
-            autoComplete="new-password"
-            className="field mt-2"
-            value={form.password}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, password: event.target.value }))
-            }
-          />
-        </label>
-        <label className="mt-4 block text-sm font-bold">
-          Confirm new password
-          <input
-            required
-            minLength={8}
-            type="password"
-            autoComplete="new-password"
-            className="field mt-2"
-            value={form.confirmPassword}
-            onChange={(event) =>
-              setForm((current) => ({
-                ...current,
-                confirmPassword: event.target.value,
-              }))
-            }
-          />
-        </label>
-        <button disabled={busy} className="btn-primary mt-6 w-full">
+        {[
+          ["password", "New password"],
+          ["confirmPassword", "Confirm new password"],
+        ].map(([field, label]) => (
+          <div key={field}>
+            <label htmlFor={`reset-${field}`} className="block text-sm font-bold">
+              {label}<span className="required-indicator" aria-hidden="true">*</span>
+            </label>
+            <div className="relative mt-2">
+              <input
+                id={`reset-${field}`}
+                required
+                minLength={8}
+                type={visiblePasswords[field] ? "text" : "password"}
+                autoComplete="new-password"
+                className="field pr-11"
+                value={form[field]}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    [field]: event.target.value,
+                  }))
+                }
+              />
+              <button
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  setVisiblePasswords((current) => ({
+                    ...current,
+                    [field]: !current[field],
+                  }))
+                }
+                aria-label={`${visiblePasswords[field] ? "Hide" : "Show"} ${label.toLowerCase()}`}
+                aria-pressed={visiblePasswords[field]}
+                className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              >
+                {visiblePasswords[field] ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
+        ))}
+        <button disabled={busy} className="btn-primary col-span-full w-full">
           {busy ? "Saving..." : "Reset password"}
         </button>
-        <Link className="mt-5 block text-center text-sm font-bold text-blue-800" href="/login">
+        <Link className="block text-center text-sm font-bold text-blue-800 sm:col-span-full" href="/login">
           Back to login
         </Link>
       </form>

@@ -2,10 +2,66 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { getCartKey, useCart } from "../../../context/CartContext";
+import RoleRouteGuard from "../../../components/RoleRouteGuard";
+import { getAccessToken } from "../../../services/authService";
+import { DEMO_MODE } from "../../../services/dataMode";
+import { getRegisteredBatches } from "../../../services/productService";
+import useDemoDataVersion from "../../../services/useDemoDataVersion";
 
-export default function CartPage() {
-  const { cartItems, updateQuantity, removeFromCart, total } = useCart();
+function CartPageContent() {
+  const {
+    cartItems,
+    cartLoaded,
+    updateQuantity,
+    removeFromCart,
+    refreshCartAvailability,
+    total,
+  } = useCart();
+  const [stockLoading, setStockLoading] = useState(!DEMO_MODE);
+  const [stockError, setStockError] = useState(
+    DEMO_MODE ? "Live inventory is unavailable in demo mode." : "",
+  );
+  const [quantityError, setQuantityError] = useState("");
+  const dataVersion = useDemoDataVersion();
+
+  useEffect(() => {
+    if (!cartLoaded || DEMO_MODE) return undefined;
+    let active = true;
+    getRegisteredBatches(getAccessToken())
+      .then((batches) => {
+        if (!active) return;
+        refreshCartAvailability(batches);
+        setStockError("");
+      })
+      .catch((error) => {
+        if (active) setStockError(error.message);
+      })
+      .finally(() => {
+        if (active) setStockLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [cartLoaded, dataVersion, refreshCartAvailability]);
+
+  const unavailableItems = cartItems.filter((item) => {
+    const availableQuantity = Number(item.availableQuantity);
+    return (
+      !item.batchId ||
+      item.stockAvailable === false ||
+      !Number.isFinite(availableQuantity) ||
+      Number(item.quantity) > availableQuantity
+    );
+  });
+  const canCheckout =
+    !DEMO_MODE &&
+    cartLoaded &&
+    !stockLoading &&
+    !stockError &&
+    unavailableItems.length === 0;
 
   return (
     <section className="container-page py-12">
@@ -22,6 +78,28 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
+          {stockLoading && (
+            <p className="lg:col-span-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+              Checking current batch availability...
+            </p>
+          )}
+          {stockError && (
+            <p role="alert" className="lg:col-span-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              Current stock could not be verified. Refresh the page before
+              checkout. {stockError}
+            </p>
+          )}
+          {quantityError && (
+            <p role="alert" className="lg:col-span-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              {quantityError}
+            </p>
+          )}
+          {unavailableItems.length > 0 && !stockLoading && !stockError && (
+            <p role="alert" className="lg:col-span-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              One or more selected batches no longer have enough stock. Adjust
+              their quantities or remove them before checkout.
+            </p>
+          )}
           <div className="grid gap-3">
             {cartItems.map((item) => (
               <div
@@ -34,6 +112,14 @@ export default function CartPage() {
                     {item.grade} · ₹
                     {Number(item.pricePerTonne).toLocaleString("en-IN")} / tonne
                   </p>
+                  <p className="mt-1 font-mono text-xs text-slate-600">
+                    Batch {item.batchCode || "unavailable"}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Available in batch: {DEMO_MODE
+                      ? "unavailable"
+                      : `${item.availableQuantity ?? "—"} tonnes`}
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -41,11 +127,18 @@ export default function CartPage() {
                     aria-label="Quantity"
                     className="field w-20"
                     type="number"
-                    min="1"
+                    min="0.01"
+                    max={item.availableQuantity}
+                    step="0.01"
                     value={item.quantity}
-                    onChange={(event) =>
-                      updateQuantity(getCartKey(item), event.target.value)
-                    }
+                    disabled={DEMO_MODE || item.stockAvailable === false}
+                    onChange={(event) => {
+                      const result = updateQuantity(
+                        getCartKey(item),
+                        event.target.value,
+                      );
+                      setQuantityError(result.ok ? "" : result.error);
+                    }}
                   />
                   <button
                     className="text-sm font-bold text-red-600"
@@ -68,15 +161,30 @@ export default function CartPage() {
               Taxes and delivery charges, if applicable, will be confirmed by
               the backend.
             </p>
-            <Link
-              className="btn-primary mt-6 w-full"
-              href="/checkout"
-            >
-              Continue to checkout
-            </Link>
+            {canCheckout ? (
+              <Link className="btn-primary mt-6 w-full" href="/checkout">
+                Continue to checkout
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="btn-primary mt-6 w-full cursor-not-allowed opacity-50"
+              >
+                {stockLoading ? "Checking stock..." : "Stock check required"}
+              </button>
+            )}
           </aside>
         </div>
       )}
     </section>
+  );
+}
+
+export default function CartPage() {
+  return (
+    <RoleRouteGuard allowedRoles={["buyer"]}>
+      <CartPageContent />
+    </RoleRouteGuard>
   );
 }

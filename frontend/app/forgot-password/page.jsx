@@ -57,7 +57,7 @@ export default function ForgotPasswordPage() {
           </p>
         )}
         <label className="mt-5 block text-sm font-bold">
-          Email address
+          Email address<span className="required-indicator" aria-hidden="true">*</span>
           <input
             required
             type="email"
