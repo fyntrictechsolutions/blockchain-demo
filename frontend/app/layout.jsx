@@ -1,7 +1,9 @@
+
 import "./globals.css";
 import SiteLayout from "../components/SiteLayout";
 import { CartProvider } from "../context/CartContext";
 import { DEMO_MODE } from "../services/dataMode";
+import GoogleOAuthWrapper from "../components/GoogleOAuthWrapper";
 
 export const metadata = {
   title: DEMO_MODE
@@ -16,9 +18,11 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <CartProvider>
-          <SiteLayout>{children}</SiteLayout>
-        </CartProvider>
+        <GoogleOAuthWrapper>
+          <CartProvider>
+            <SiteLayout>{children}</SiteLayout>
+          </CartProvider>
+        </GoogleOAuthWrapper>
       </body>
     </html>
   );

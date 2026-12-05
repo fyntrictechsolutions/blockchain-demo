@@ -266,3 +266,17 @@ export async function logoutUser() {
   }
   return { warning };
 }
+
+
+export function googleLogin(idToken) {
+  if (DEMO_MODE) {
+    throw new Error("Google login requires backend mode.");
+  }
+
+  return apiRequest("/api/auth/google/", {
+    method: "POST",
+    body: {
+      id_token: idToken,
+    },
+  });
+}

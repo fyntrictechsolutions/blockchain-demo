@@ -13,7 +13,6 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
-
 from .models import User, Company, PhoneOTP
 from .permissions import is_manufacturer_owner
 

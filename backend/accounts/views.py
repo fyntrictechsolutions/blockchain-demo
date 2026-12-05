@@ -188,17 +188,25 @@ class GoogleLoginView(generics.GenericAPIView):
         data = serializer.validated_data
 
         user = User.objects.filter(email__iexact=data['email']).first()
+
         if user is None:
             user = User(
                 username=make_username(data['email']),
                 email=data['email'],
                 first_name=data['first_name'],
                 last_name=data['last_name'],
+                role=User.Role.BUYER,
             )
             user.set_unusable_password()
             user.save()
 
         if not user.is_active:
-            return Response({'detail': 'This account is inactive.'}, status=403)
+            return Response(
+                {'detail': 'This account is inactive.'},
+                status=403
+            )
 
-        return Response(tokens_for(user))
+        return Response({
+            **tokens_for(user),
+            "user": UserSerializer(user).data,
+        })
