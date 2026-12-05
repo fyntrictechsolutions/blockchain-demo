@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -7,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Eye, Truck, X, CheckCircle } from "lucide-react";
 import { deliverOrder, getOrders } from "../../../services/orderService";
 import { DEMO_MODE } from "../../../services/dataMode";
 import useDemoDataVersion from "../../../services/useDemoDataVersion";
@@ -16,19 +18,24 @@ const AdminOrdersContext = createContext(null);
 
 function normalizeOrder(order) {
   const id = order.id ?? order._id ?? order.order_id;
+
   const items = Array.isArray(order.items)
     ? order.items
     : Array.isArray(order.order_items)
       ? order.order_items
       : [];
+
   const quantity = items.reduce((total, item) => {
     const itemQuantity = Number(
       item.order_item_quantity ?? item.quantity ?? item.orderItemQuantity ?? 0,
     );
+
     return Number.isFinite(itemQuantity) ? total + itemQuantity : total;
   }, 0);
+
   const custodyTransfer =
     order.custodyTransfer || order.custody_transfer || null;
+
   return {
     ...order,
     id: String(id ?? ""),
@@ -71,6 +78,7 @@ function collectionItems(data) {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.results)) return data.results;
   if (Array.isArray(data?.orders)) return data.orders;
+
   throw new Error("The orders API returned an unsupported response.");
 }
 
@@ -80,6 +88,7 @@ function confirmedCustodyTransfer(result) {
     result?.tx_hash ||
     result?.custody_transfer?.transaction_hash ||
     result?.custodyTransfer?.transaction_hash;
+
   const status = String(
     result?.transaction_status ||
       result?.blockchain_status ||
@@ -102,13 +111,16 @@ export function AdminOrdersProvider({ children }) {
   const [loading, setLoading] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("info");
+
   const deliveryInProgress = useRef(new Set());
   const dataVersion = useDemoDataVersion();
   const { token, role, isAuthenticated, ready } = useAuth();
+
   const isManufacturer = ready && isAuthenticated && role === "manufacturer";
 
   useEffect(() => {
     let active = true;
+
     if (!ready || !isManufacturer) return undefined;
 
     Promise.resolve()
@@ -138,14 +150,20 @@ export function AdminOrdersProvider({ children }) {
     setMessage(text);
     setMessageType(type);
   };
+
   const dismissMessage = () => showMessage("");
 
   const markDelivered = async (orderId) => {
     if (!isManufacturer) {
-      showMessage("Manufacturer access is required for delivery actions.", "error");
+      showMessage(
+        "Manufacturer access is required for delivery actions.",
+        "error",
+      );
       return;
     }
+
     const order = orders.find((item) => item.id === String(orderId));
+
     if (
       !order ||
       !order.canDeliver ||
@@ -154,7 +172,9 @@ export function AdminOrdersProvider({ children }) {
       showMessage("This order is not eligible for delivery.", "error");
       return;
     }
+
     if (deliveryInProgress.current.size > 0) return;
+
     deliveryInProgress.current.add(String(orderId));
 
     try {
@@ -162,22 +182,31 @@ export function AdminOrdersProvider({ children }) {
       showMessage("");
 
       if (!token) throw new Error("Sign in before updating an order.");
+
       const result = await deliverOrder(orderId, token);
+
       if (DEMO_MODE) {
-        if (result?.demoOnly !== true || result?.status !== "delivered_demo") {
+        if (
+          result?.demoOnly !== true ||
+          result?.status !== "delivered_demo"
+        ) {
           throw new Error("The demo delivery update was not saved.");
         }
+
         setOrders((previous) =>
           previous.map((item) =>
             item.id === String(orderId) ? normalizeOrder(result) : item,
           ),
         );
+
         showMessage(
           "Order marked delivered in demo mode. No blockchain custody transfer was submitted.",
           "warning",
         );
+
         return;
       }
+
       if (!confirmedCustodyTransfer(result)) {
         throw new Error(
           "The backend did not confirm a Sepolia custody transfer. Order status was not changed.",
@@ -186,6 +215,7 @@ export function AdminOrdersProvider({ children }) {
 
       const custodyTransfer =
         result.custody_transfer || result.custodyTransfer || null;
+
       const transactionHash =
         result.transaction_hash ||
         result.tx_hash ||
@@ -210,11 +240,13 @@ export function AdminOrdersProvider({ children }) {
         const latestOrders = collectionItems(await getOrders(token)).map(
           normalizeOrder,
         );
+
         setOrders(
           latestOrders.map((latestOrder) => {
             const previousOrder = orders.find(
               (item) => item.id === latestOrder.id,
             );
+
             return {
               ...latestOrder,
               custodyTransfer:
@@ -230,7 +262,11 @@ export function AdminOrdersProvider({ children }) {
             };
           }),
         );
-        showMessage("Custody transfer confirmed and order marked delivered.", "success");
+
+        showMessage(
+          "Custody transfer confirmed and order marked delivered.",
+          "success",
+        );
       } catch (error) {
         showMessage(
           `Custody transfer confirmed, but the orders list could not be refreshed: ${error.message}`,
@@ -265,9 +301,11 @@ export function AdminOrdersProvider({ children }) {
 
 export function useAdminOrders() {
   const context = useContext(AdminOrdersContext);
+
   if (!context) {
     throw new Error("useAdminOrders must be used within AdminOrdersProvider");
   }
+
   return context;
 }
 
@@ -300,7 +338,9 @@ export function AdminPageHeader({ title, description }) {
       <p className="text-sm font-semibold text-blue-600">
         PROOFMESH MART / MANUFACTURER
       </p>
+
       <h1 className="mt-1 text-2xl font-bold text-gray-900">{title}</h1>
+
       <p className="mt-2 text-gray-500">{description}</p>
     </div>
   );
@@ -315,8 +355,11 @@ export function OrdersTable({
   showOrderDetails = false,
 }) {
   const [selectedOrder, setSelectedOrder] = useState(null);
+
   const columns = showOrderDetails ? 8 : 5;
+
   const selectedCustody = selectedOrder?.custodyTransfer;
+
   const selectedTransactionHash =
     selectedOrder?.transactionHash ||
     selectedCustody?.transaction_hash ||
@@ -325,145 +368,201 @@ export function OrdersTable({
 
   return (
     <>
-      <div className="overflow-x-auto">
-        <table className={`w-full ${showOrderDetails ? "min-w-[1100px]" : "min-w-[650px]"} text-left text-sm`}>
+      <div className="w-full min-w-0 overflow-hidden">
+        <table className="w-full table-fixed text-left text-xs lg:text-sm">
           <thead className="bg-gray-50 text-gray-600">
             <tr>
-              <th className="p-2">Order ID</th>
-              <th className="p-2">Buyer</th>
-              <th className="p-2">Batch Code</th>
+              <th className="w-[12%] break-words p-2">Order ID</th>
+              <th className="w-[13%] break-words p-2">Buyer</th>
+              <th className="w-[13%] break-words p-2">Batch Code</th>
+
               {showOrderDetails && (
                 <>
-                  <th className="p-2">Quantity</th>
-                  <th className="p-2">Date</th>
-                  <th className="p-2">Custody Transaction</th>
+                  <th className="w-[8%] break-words p-2">Quantity</th>
+                  <th className="w-[10%] break-words p-2">Date</th>
+                  <th className="w-[18%] break-words p-2">
+                    Custody Transaction
+                  </th>
                 </>
               )}
-              <th className="p-2">Status</th>
-              <th className="p-2">Action</th>
+
+              <th className="w-[12%] break-words p-2">Status</th>
+              <th className="w-[14%] break-words p-2">Action</th>
             </tr>
           </thead>
+
           <tbody>
             {ordersLoading ? (
               <tr>
-                <td colSpan={columns} className="p-6 text-center text-gray-500">
+                <td
+                  colSpan={columns}
+                  className="p-6 text-center text-gray-500"
+                >
                   Loading orders...
                 </td>
               </tr>
             ) : loadError ? (
               <tr>
-                <td colSpan={columns} className="p-6 text-center text-red-700">
+                <td
+                  colSpan={columns}
+                  className="p-6 text-center text-red-700"
+                >
                   Unable to load orders: {loadError}
                 </td>
               </tr>
             ) : !orders.length ? (
               <tr>
-                <td colSpan={columns} className="p-6 text-center text-gray-500">
+                <td
+                  colSpan={columns}
+                  className="p-6 text-center text-gray-500"
+                >
                   No orders are available.
                 </td>
               </tr>
-            ) : orders.map((order) => {
-              const statusColor =
-                ["delivered", "delivered_demo"].includes(order.status)
+            ) : (
+              orders.map((order) => {
+                const statusColor = [
+                  "delivered",
+                  "delivered_demo",
+                ].includes(order.status)
                   ? "bg-green-100 text-green-700"
                   : ["failed", "cancelled", "canceled"].includes(order.status)
                     ? "bg-red-100 text-red-700"
                     : "bg-orange-100 text-orange-800";
-              const custody = order.custodyTransfer;
-              const transactionHash =
-                order.transactionHash ||
-                custody?.transaction_hash ||
-                custody?.tx_hash ||
-                "";
 
-              return (
-                <tr key={order.id} className="border-t align-top">
-                  <td className="p-2 font-medium">{order.orderId}</td>
-                  <td className="p-2">{order.buyer}</td>
-                  <td className="p-2">{order.batch}</td>
-                  {showOrderDetails && (
-                    <>
-                      <td className="p-2">
-                        {order.quantity
-                          ? `${order.quantity.toLocaleString("en-IN")} tonnes`
-                          : "—"}
-                      </td>
-                      <td className="whitespace-nowrap p-2">
-                        {order.orderDate
-                          ? new Date(order.orderDate).toLocaleDateString()
-                          : "—"}
-                      </td>
-                      <td className="max-w-[220px] p-2">
-                        {transactionHash ? (
-                          <a
-                            href={`https://sepolia.etherscan.io/tx/${transactionHash}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="break-all font-mono text-xs text-blue-800 underline"
+                const custody = order.custodyTransfer;
+
+                const transactionHash =
+                  order.transactionHash ||
+                  custody?.transaction_hash ||
+                  custody?.tx_hash ||
+                  "";
+
+                return (
+                  <tr key={order.id} className="border-t align-top">
+                    <td className="break-words p-2 font-medium">
+                      {order.orderId}
+                    </td>
+
+                    <td className="break-words p-2">{order.buyer}</td>
+
+                    <td className="break-words p-2">{order.batch}</td>
+
+                    {showOrderDetails && (
+                      <>
+                        <td className="break-words p-2">
+                          {order.quantity
+                            ? `${order.quantity.toLocaleString("en-IN")} tonnes`
+                            : "—"}
+                        </td>
+
+                        <td className="break-words p-2">
+                          {order.orderDate
+                            ? new Date(order.orderDate).toLocaleDateString()
+                            : "—"}
+                        </td>
+
+                        <td className="break-all p-2">
+                          {transactionHash ? (
+                            <a
+                              href={`https://sepolia.etherscan.io/tx/${transactionHash}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="View transaction on Sepolia Etherscan"
+                              className="break-all font-mono text-xs text-blue-800 underline"
+                            >
+                              {transactionHash}
+                            </a>
+                          ) : (
+                            <span className="text-xs text-gray-500">
+                              Not available
+                            </span>
+                          )}
+                        </td>
+                      </>
+                    )}
+
+                    <td className="break-words p-2">
+                      <span
+                        className={`inline-block rounded-full px-2 py-1 text-xs font-semibold capitalize ${statusColor}`}
+                      >
+                        {order.status}
+                      </span>
+                    </td>
+
+                    <td className="p-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {showOrderDetails && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrder(order)}
+                            title="View Order Details"
+                            aria-label="View Order Details"
+                            className="rounded-md border border-gray-300 p-2 text-gray-700 transition hover:bg-gray-100"
                           >
-                            {transactionHash}
-                          </a>
-                        ) : (
-                          <span className="text-xs text-gray-500">
-                            Not available
-                          </span>
+                            <Eye size={16} />
+                          </button>
                         )}
-                      </td>
-                    </>
-                  )}
-                  <td className="p-2">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusColor}`}
-                    >
-                      {order.status}
-                    </span>
-                  </td>
-                  <td className="p-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {showOrderDetails && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOrder(order)}
-                          className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                        >
-                          View Details
-                        </button>
-                      )}
-                      {order.canDeliver &&
-                      ["placed", "paid", "ready_for_delivery"].includes(order.status) ? (
-                        <button
-                          type="button"
-                          onClick={() => markDelivered(order.id)}
-                          disabled={loading === String(order.id)}
-                          className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                        >
-                          {loading === String(order.id)
-                            ? "Updating..."
-                            : "Mark Delivered"}
-                        </button>
-                      ) : ["delivered", "delivered_demo"].includes(order.status) ? (
-                        <span className="text-xs text-green-700">
-                          {order.status === "delivered_demo"
-                            ? "Delivered (demo)"
-                            : "Delivered"}
-                        </span>
-                      ) : !showOrderDetails ? (
-                        <span className="text-gray-500">Not eligible</span>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+
+                        {order.canDeliver &&
+                        [
+                          "placed",
+                          "paid",
+                          "ready_for_delivery",
+                        ].includes(order.status) ? (
+                          <button
+                            type="button"
+                            onClick={() => markDelivered(order.id)}
+                            disabled={loading === String(order.id)}
+                            title={
+                              loading === String(order.id)
+                                ? "Updating Order..."
+                                : "Mark as Delivered"
+                            }
+                            aria-label="Mark as Delivered"
+                            className="rounded-md bg-green-600 p-2 text-white transition hover:bg-green-700 disabled:opacity-50"
+                          >
+                            <Truck size={16} />
+                          </button>
+                        ) : ["delivered", "delivered_demo"].includes(
+                            order.status,
+                          ) ? (
+                          <span
+                            title={
+                              order.status === "delivered_demo"
+                                ? "Delivered in Demo Mode"
+                                : "Order Delivered"
+                            }
+                            className="inline-flex rounded-md bg-green-100 p-2 text-green-700"
+                          >
+                            <CheckCircle size={16} />
+                          </span>
+                        ) : !showOrderDetails ? (
+                          <span
+                            title="Not Eligible for Delivery"
+                            className="rounded-md bg-gray-100 p-2 text-gray-500"
+                          >
+                            <X size={16} />
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
+
       {selectedOrder && (
         <div
           role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedOrder(null);
+            if (event.target === event.currentTarget) {
+              setSelectedOrder(null);
+            }
           }}
         >
           <section
@@ -477,6 +576,7 @@ export function OrdersTable({
                 <p className="text-xs font-bold uppercase tracking-widest text-blue-700">
                   Manufacturer order
                 </p>
+
                 <h2
                   id="manufacturer-order-detail-title"
                   className="mt-1 text-2xl font-bold text-gray-900"
@@ -484,23 +584,33 @@ export function OrdersTable({
                   {selectedOrder.orderId}
                 </h2>
               </div>
+
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700"
+                title="Close Order Details"
+                aria-label="Close Order Details"
+                className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"
               >
                 Close
               </button>
             </div>
+
             <dl className="mt-5 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg bg-gray-50 p-3">
                 <dt className="text-xs text-gray-500">Buyer</dt>
-                <dd className="mt-1 font-semibold">{selectedOrder.buyer}</dd>
+                <dd className="mt-1 break-words font-semibold">
+                  {selectedOrder.buyer}
+                </dd>
               </div>
+
               <div className="rounded-lg bg-gray-50 p-3">
                 <dt className="text-xs text-gray-500">Status</dt>
-                <dd className="mt-1 font-semibold capitalize">{selectedOrder.status}</dd>
+                <dd className="mt-1 font-semibold capitalize">
+                  {selectedOrder.status}
+                </dd>
               </div>
+
               <div className="rounded-lg bg-gray-50 p-3">
                 <dt className="text-xs text-gray-500">Order date</dt>
                 <dd className="mt-1 font-semibold">
@@ -509,6 +619,7 @@ export function OrdersTable({
                     : "—"}
                 </dd>
               </div>
+
               <div className="rounded-lg bg-gray-50 p-3">
                 <dt className="text-xs text-gray-500">Quantity</dt>
                 <dd className="mt-1 font-semibold">
@@ -518,17 +629,21 @@ export function OrdersTable({
                 </dd>
               </div>
             </dl>
+
             <div className="mt-5 rounded-lg border border-gray-200 p-4">
-              <h3 className="font-bold text-gray-900">Blockchain custody</h3>
+              <h3 className="font-bold text-gray-900">
+                Blockchain custody
+              </h3>
+
               {selectedCustody || selectedTransactionHash ? (
                 <>
                   <p className="mt-2 text-sm text-gray-600">
-                    Status:{" "}
-                    {selectedCustody?.status || "Submitted"}
+                    Status: {selectedCustody?.status || "Submitted"}
                     {selectedCustody?.block_number
                       ? ` · Block ${selectedCustody.block_number}`
                       : ""}
                   </p>
+
                   {selectedTransactionHash && (
                     <a
                       href={`https://sepolia.etherscan.io/tx/${selectedTransactionHash}`}
