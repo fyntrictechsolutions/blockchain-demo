@@ -27,6 +27,7 @@ class PassportView(APIView):
         batch = get_object_or_404(
             Batch.objects.select_related(
                 'batch_product__product_company',
+                'batch_grade',
                 'batch_current_holder'
             ).prefetch_related(
                 'documents',
@@ -76,7 +77,7 @@ class PassportView(APIView):
             'batch_code': batch.batch_code,
             'product': {
                 'name': batch.batch_product.product_name,
-                'grade': batch.batch_product.product_grade,
+                'grade': batch.batch_grade.grade_name if batch.batch_grade else None,
             },
             'manufacturer': batch.batch_product.product_company.company_name,
             'quantity': batch.batch_quantity,

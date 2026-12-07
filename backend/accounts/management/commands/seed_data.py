@@ -1,11 +1,12 @@
 import os
 from decimal import Decimal
 
+
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from accounts.models import Company, User
-from catalog.models import Product
+from catalog.models import Product, ProductGrade
 
 
 def get_or_create_user(username, email, role, company, password):
@@ -58,37 +59,24 @@ class Command(BaseCommand):
             }
         )
 
-        # 2. Create sample products
-
-        products = [
-            {
-                "product_name": "TMT Steel Bars",
-                "product_grade": "Fe500",
-                "product_price_per_tonne": Decimal("55000.00"),
-            },
-            {
-                "product_name": "TMT Steel Bars",
-                "product_grade": "Fe500D",
-                "product_price_per_tonne": Decimal("56000.00"),
-            },
-            {
-                "product_name": "TMT Steel Bars",
-                "product_grade": "Fe550",
-                "product_price_per_tonne": Decimal("57000.00"),
-            },
-        ]
-
-        for product_data in products:
-
-            Product.objects.get_or_create(
-                product_company=manufacturer,
-                product_name=product_data["product_name"],
-                product_grade=product_data["product_grade"],
+        # 2. Create sample products, each with one or more grades
+        product, _ = Product.objects.get_or_create(
+            product_company=manufacturer,
+            product_name="TMT Steel Bars",
+            defaults={"product_is_active": True},
+        )
+        for grade_name, price in (
+            ("Fe500", Decimal("55000.00")),
+            ("Fe500D", Decimal("56000.00")),
+            ("Fe550", Decimal("57000.00")),
+        ):
+            ProductGrade.objects.get_or_create(
+                grade_product=product,
+                grade_name=grade_name,
                 defaults={
-                    "product_price_per_tonne":
-                        product_data["product_price_per_tonne"],
-                    "product_is_active": True,
-                }
+                    "grade_price_per_tonne": price,
+                    "grade_is_active": True,
+                },
             )
 
         # 3. Create demo users
@@ -109,7 +97,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                "Sample companies, products and users are ready! "
+                "Sample companies, products, grades and users are ready! "
                 f"Demo password: {password}"
             )
         )

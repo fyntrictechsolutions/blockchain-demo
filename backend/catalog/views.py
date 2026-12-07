@@ -40,7 +40,9 @@ class ProductViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         # Preload batches, documents and transactions for the batches list
         queryset = super().get_queryset().prefetch_related(
+            'grades',
             'batches__batch_current_holder',
+            'batches__batch_grade',
             'batches__documents',
             'batches__chain_transactions',
         )
@@ -67,6 +69,10 @@ class BatchViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        company = request.user.company
+        if company is None:
+            raise ValidationError('Your account is not linked to a company.')
+
         # 2. The certificate PDF is required
         pdf_file = request.FILES.get('certificate') or request.FILES.get('document_file')
         if not pdf_file:
@@ -79,7 +85,10 @@ class BatchViewSet(viewsets.ModelViewSet):
         # 3. Perform database operations safely together (like @Transactional in Java)
         with transaction.atomic():
             # Save the Batch in the database
-            batch = serializer.save()
+            if 'batch_current_holder' in serializer.validated_data:
+                batch = serializer.save()
+            else:
+                batch = serializer.save(batch_current_holder=company)
 
             # Hash with 0x (66 characters) is for the blockchain
             doc_hash = hash_file(pdf_file)
