@@ -26,12 +26,17 @@ from .serializers import (
     SendOTPSerializer,
     VerifyOTPSerializer,
     GoogleLoginSerializer,
+    user_payload,
 )
 
 
 def tokens_for(user):
     refresh = RefreshToken.for_user(user)
-    return {'refresh': str(refresh), 'access': str(refresh.access_token)}
+    return {
+        'refresh': str(refresh),
+        'access': str(refresh.access_token),
+        'user': user_payload(user),
+    }
 
 
 def send_otp(phone_number, code):

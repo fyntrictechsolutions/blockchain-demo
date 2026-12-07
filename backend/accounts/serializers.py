@@ -2,6 +2,7 @@ import os
 
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.tokens import default_token_generator
+from django.db import transaction
 from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
@@ -22,6 +23,22 @@ def clean_phone(value):
     return ''.join(value.split())
 
 
+def user_payload(user):
+    # What the frontend needs after any kind of login
+    return {
+        'id': user.id,
+        'username': user.username,
+        'email': user.email,
+        'role': user.role,
+        # Company name is shown only for buyers
+        'company_name': (
+            user.company.company_name
+            if user.role == User.Role.BUYER and user.company
+            else None
+        ),
+    }
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     phone_number = serializers.CharField(
@@ -30,16 +47,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         allow_null=False,
         allow_blank=False
     )
-    company = serializers.PrimaryKeyRelatedField(
-        queryset=Company.objects.all(),
-        #Company name while registering is mandatory for buyer so required=True
-        required=True,
-        allow_null=False,
-    )
+    # Typed by the buyer; we create the Company from it
+    company_name = serializers.CharField(write_only=True, max_length=255)
 
     class Meta:
         model = User
-        fields = ['username', 'password', 'email', 'phone_number', 'role', 'company']
+        fields = ['username', 'password', 'email', 'phone_number', 'role', 'company_name']
 
     def validate_phone_number(self, value):
         value = clean_phone(value)
@@ -50,12 +63,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_role(self, value):
-        if value!= User.Role.BUYER:
+        if value != User.Role.BUYER:
             raise serializers.ValidationError('Only buyer accounts can be created through registration.')
         return value
 
     def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+        company_name = validated_data.pop('company_name').strip()
+
+        # Company and user are saved together, or not at all
+        with transaction.atomic():
+            company = Company.objects.create(
+                company_name=company_name,
+                company_type=Company.CompanyType.BUYER,
+            )
+            return User.objects.create_user(company=company, **validated_data)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -72,7 +93,10 @@ class EmailOrUsernameTokenSerializer(TokenObtainPairSerializer):
             user = User.objects.filter(email__iexact=identifier).first()
             if user:
                 attrs[self.username_field] = user.get_username()
-        return super().validate(attrs)
+
+        data = super().validate(attrs)          # access and refresh
+        data['user'] = user_payload(self.user)  # self.user is set by super()
+        return data
 
 
 class ForgotPasswordSerializer(serializers.Serializer):
