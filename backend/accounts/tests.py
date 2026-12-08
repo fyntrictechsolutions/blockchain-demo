@@ -27,7 +27,7 @@ class RegistrationFlowTests(APITestCase):
     def test_buyer_and_manufacturer_can_register_and_password_login(self):
         cases = (
             (User.Role.BUYER, 'buyer_user', '+15551234567'),
-            (User.Role.MANUFACTURER, 'manufacturer_user', '+15551234568'),
+            (User.Role.ADMIN, 'manufacturer_user', '+15551234568'),
         )
 
         for role, username, phone_number in cases:
@@ -38,7 +38,12 @@ class RegistrationFlowTests(APITestCase):
                 self.assertEqual(response.data['role'], role)
                 user = User.objects.get(username=username)
                 self.assertEqual(user.phone_number, phone_number)
-                self.assertEqual(user.company.company_type, role)
+                self.assertEqual(
+                    user.company.company_type,
+                    Company.CompanyType.BUYER
+                    if role == User.Role.BUYER
+                    else Company.CompanyType.MANUFACTURER,
+                )
 
                 login_response = self.client.post(
                     reverse('token_obtain_pair'),
@@ -78,18 +83,22 @@ class RegistrationFlowTests(APITestCase):
             201,
         )
         duplicate_response = self.register(
-            User.Role.MANUFACTURER,
+            User.Role.ADMIN,
             'duplicate_phone',
             '+15551234569',
         )
         self.assertEqual(duplicate_response.status_code, 400)
         self.assertIn('already registered', str(duplicate_response.data['phone_number']))
 
-    def test_legacy_admin_role_is_not_available_for_public_registration(self):
+    def test_admin_registration_creates_a_manufacturer_company(self):
         response = self.register('ADMIN', 'public_admin', '+15551234570')
 
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(User.objects.filter(username='public_admin').exists())
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['role'], User.Role.ADMIN)
+        self.assertEqual(
+            User.objects.get(username='public_admin').company.company_type,
+            Company.CompanyType.MANUFACTURER,
+        )
 
     def test_registration_creates_a_new_company_and_never_grants_owner_flags(self):
         existing_company = Company.objects.create(
@@ -98,12 +107,12 @@ class RegistrationFlowTests(APITestCase):
         )
 
         first = self.register(
-            User.Role.MANUFACTURER,
+            User.Role.ADMIN,
             'first_company_user',
             '+15551234572',
             company_id=existing_company.company_id,
         )
-        second = self.register(User.Role.MANUFACTURER, 'second_company_user', '+15551234573')
+        second = self.register(User.Role.ADMIN, 'second_company_user', '+15551234573')
 
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(second.status_code, 201, second.data)
@@ -116,7 +125,7 @@ class RegistrationFlowTests(APITestCase):
 
     def test_only_manufacturer_owner_can_access_user_directory(self):
         manufacturer_response = self.register(
-            User.Role.MANUFACTURER,
+            User.Role.ADMIN,
             'regular_manufacturer',
             '+15551234574',
         )
@@ -129,7 +138,7 @@ class RegistrationFlowTests(APITestCase):
             username='manufacturer_owner',
             email='owner@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
         )
         self.client.force_authenticate(user=owner)
         response = self.client.get(reverse('user-directory'))
@@ -149,7 +158,7 @@ class RegistrationFlowTests(APITestCase):
         regular_user.refresh_from_db()
         self.assertEqual(update_response.status_code, 200, update_response.data)
         self.assertFalse(regular_user.is_active)
-        self.assertEqual(regular_user.role, User.Role.MANUFACTURER)
+        self.assertEqual(regular_user.role, User.Role.ADMIN)
 
         self.assertEqual(
             self.client.patch(
@@ -175,7 +184,7 @@ class RegistrationFlowTests(APITestCase):
             username='manufacturer_admin_owner',
             email='manufacturer_admin_owner@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
         )
         self.client.force_login(manufacturer_owner)
         manufacturer_response = self.client.get('/admin/')

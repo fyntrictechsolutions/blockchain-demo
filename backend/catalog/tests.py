@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import Company, User
 from chain.models import ChainTx
-from .models import Batch, Document, Product
+from .models import Batch, Document, Product, ProductGrade
 from .serializers import BatchSerializer
 
 
@@ -23,13 +23,17 @@ class PublicCatalogApiTests(TestCase):
         self.product = Product.objects.create(
             product_company=self.manufacturer,
             product_name="TMT steel bar",
-            product_grade="Fe 500",
-            product_price_per_tonne=Decimal("55000.00"),
             product_description="Registered TMT product",
+        )
+        self.grade = ProductGrade.objects.create(
+            grade_product=self.product,
+            grade_name="Fe 500",
+            grade_price_per_tonne=Decimal("55000.00"),
         )
         self.batch = Batch.objects.create(
             batch_code="PM-2026-004",
             batch_product=self.product,
+            batch_grade=self.grade,
             batch_quantity=Decimal("12.50"),
             batch_current_holder=self.manufacturer,
         )
@@ -42,8 +46,6 @@ class PublicCatalogApiTests(TestCase):
         Product.objects.create(
             product_company=self.manufacturer,
             product_name="Discontinued steel",
-            product_grade="Fe 415",
-            product_price_per_tonne=Decimal("48000.00"),
             product_is_active=False,
         )
 
@@ -75,7 +77,7 @@ class PublicCatalogApiTests(TestCase):
             username="product_manufacturer",
             email="product_manufacturer@example.test",
             password="StrongPass123!",
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.manufacturer,
         )
         self.client.force_authenticate(user=user)
@@ -84,7 +86,13 @@ class PublicCatalogApiTests(TestCase):
             "/api/products/",
             {
                 "product_name": "TMT Reinforcement Bar",
-                "product_grade": "Fe500D",
+                "available_grades": [
+                    {
+                        "grade": "Fe500D",
+                        "price_per_tonne": "61250.75",
+                        "is_active": True,
+                    },
+                ],
                 "product_price_per_tonne": 61250.75,
             },
             format="json",
@@ -93,12 +101,87 @@ class PublicCatalogApiTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         product = Product.objects.get(product_name="TMT Reinforcement Bar")
         self.assertEqual(product.product_company, self.manufacturer)
-        self.assertEqual(product.product_grade, "Fe500D")
-        self.assertEqual(product.product_price_per_tonne, Decimal("61250.75"))
+        grade = product.grades.get()
+        self.assertEqual(grade.grade_name, "Fe500D")
+        self.assertEqual(grade.grade_price_per_tonne, Decimal("61250.75"))
+        self.assertEqual(response.data["product_grade"], "Fe500D")
+        self.assertEqual(response.data["product_price_per_tonne"], "61250.75")
+        self.assertEqual(len(response.data["available_grades"]), 1)
         self.assertEqual(response.data["product_id"], product.product_id)
         self.assertEqual(
             response.data["product_company_name"],
             self.manufacturer.company_name,
+        )
+
+    def test_product_grades_keep_individual_prices_and_can_be_managed(self):
+        user = User.objects.create_user(
+            username="multi_grade_manufacturer",
+            email="multi_grade_manufacturer@example.test",
+            password="StrongPass123!",
+            role=User.Role.ADMIN,
+            company=self.manufacturer,
+        )
+        self.client.force_authenticate(user=user)
+        response = self.client.post(
+            "/api/products/",
+            {
+                "product_name": "Multi-grade steel",
+                "available_grades": [
+                    {
+                        "grade": "Fe500",
+                        "price_per_tonne": "50000.00",
+                        "is_active": True,
+                    },
+                    {
+                        "grade": "Fe500D",
+                        "price_per_tonne": "52000.00",
+                        "is_active": True,
+                    },
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        product = Product.objects.get(product_name="Multi-grade steel")
+        self.assertEqual(product.grades.count(), 2)
+        self.assertEqual(
+            product.grades.get(grade_name="Fe500D").grade_price_per_tonne,
+            Decimal("52000.00"),
+        )
+
+        update = self.client.patch(
+            f"/api/products/{product.product_id}/",
+            {
+                "available_grades": [
+                    {
+                        "grade": "Fe500",
+                        "price_per_tonne": "50000.00",
+                        "is_active": False,
+                    },
+                    {
+                        "grade": "Fe500D",
+                        "price_per_tonne": "52000.00",
+                        "is_active": True,
+                    },
+                    {
+                        "grade": "Fe600",
+                        "price_per_tonne": "55000.00",
+                        "is_active": True,
+                    },
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(update.status_code, 200, update.data)
+        self.assertEqual(product.grades.count(), 3)
+        product.refresh_from_db()
+        self.assertFalse(product.grades.get(grade_name="Fe500").grade_is_active)
+        self.assertTrue(product.grades.get(grade_name="Fe500D").grade_is_active)
+        self.assertEqual(
+            product.grades.get(grade_name="Fe600").grade_price_per_tonne,
+            Decimal("55000.00"),
         )
 
     def test_manufacturer_dashboard_is_authenticated_and_company_scoped(self):
@@ -109,7 +192,7 @@ class PublicCatalogApiTests(TestCase):
             username='dashboard_manufacturer',
             email='dashboard_manufacturer@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.manufacturer,
         )
         self.client.force_authenticate(user=user)
@@ -118,6 +201,9 @@ class PublicCatalogApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total_products'], 1)
         self.assertEqual(response.data['registered_batches'], 1)
+        self.assertEqual(response.data['total_orders'], 0)
+        self.assertEqual(response.data['pending_orders'], 0)
+        self.assertEqual(response.data['recent_orders'], [])
 
         buyer_company = Company.objects.create(
             company_name='Dashboard Buyer',
@@ -154,25 +240,19 @@ class PublicCatalogApiTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     @patch('catalog.views.register_batch_on_chain')
-    @patch('catalog.views.wait_for_transaction_receipt')
     def test_registration_metadata_is_persisted_and_returned_by_batch_list(
         self,
-        wait_for_receipt,
         register_batch_on_chain,
     ):
         user = User.objects.create_user(
             username='batch_registration_manufacturer',
             email='batch_registration_manufacturer@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.manufacturer,
         )
         self.client.force_authenticate(user=user)
         register_batch_on_chain.return_value = '0x' + 'a' * 64
-        wait_for_receipt.return_value = {
-            'status': ChainTx.TransactionStatus.CONFIRMED,
-            'block_number': 101,
-        }
         certificate_contents = b'%PDF-1.4\ncertificate\n%%EOF\n'
         certificate_hash = '0x' + hashlib.sha256(certificate_contents).hexdigest()
 
@@ -197,7 +277,7 @@ class PublicCatalogApiTests(TestCase):
 
                 self.assertEqual(response.status_code, 201, response.data)
                 batch = Batch.objects.get(batch_code='PM-2026-005')
-                self.assertEqual(batch.batch_grade, 'Fe 500')
+                self.assertEqual(batch.batch_grade.grade_name, 'Fe 500')
                 self.assertEqual(str(batch.batch_quantity), '12.50')
                 self.assertEqual(
                     batch.batch_manufacturing_date.isoformat(),
@@ -209,22 +289,18 @@ class PublicCatalogApiTests(TestCase):
                 )
                 self.assertEqual(
                     batch.chain_transactions.get().chain_tx_status,
-                    ChainTx.TransactionStatus.CONFIRMED,
-                )
-                self.assertEqual(
-                    batch.chain_transactions.get().chain_tx_block_number,
-                    101,
+                    ChainTx.TransactionStatus.PENDING,
                 )
 
                 response_fields = response.data
                 self.assertEqual(response_fields['product_name'], 'TMT steel bar')
-                self.assertEqual(response_fields['product_brand'], self.manufacturer.company_name)
+                self.assertEqual(response_fields['manufacturer_name'], self.manufacturer.company_name)
                 self.assertEqual(response_fields['steel_grade'], 'Fe 500')
                 self.assertEqual(response_fields['certificate_hash'], certificate_hash)
                 self.assertEqual(response_fields['tx_hash'], register_batch_on_chain.return_value)
                 self.assertEqual(
                     response_fields['transaction_status'],
-                    ChainTx.TransactionStatus.CONFIRMED,
+                    ChainTx.TransactionStatus.PENDING,
                 )
 
                 list_response = self.client.get('/api/batches/')
@@ -236,7 +312,7 @@ class PublicCatalogApiTests(TestCase):
             if item['batch_code'] == 'PM-2026-005'
         )
         self.assertEqual(registered_batch['product_name'], 'TMT steel bar')
-        self.assertEqual(registered_batch['product_brand'], self.manufacturer.company_name)
+        self.assertEqual(registered_batch['manufacturer_name'], self.manufacturer.company_name)
         self.assertEqual(registered_batch['steel_grade'], 'Fe 500')
         self.assertEqual(registered_batch['batch_quantity'], '12.50')
         self.assertEqual(registered_batch['batch_available_quantity'], '12.50')
@@ -252,7 +328,7 @@ class PublicCatalogApiTests(TestCase):
         self.assertEqual(registered_batch['tx_hash'], register_batch_on_chain.return_value)
         self.assertEqual(
             registered_batch['transaction_status'],
-            ChainTx.TransactionStatus.CONFIRMED,
+            ChainTx.TransactionStatus.PENDING,
         )
         update_response = self.client.patch(
             f"/api/batches/{registered_batch['batch_id']}/",
@@ -261,7 +337,7 @@ class PublicCatalogApiTests(TestCase):
         )
         self.assertEqual(update_response.status_code, 200, update_response.data)
         batch.refresh_from_db()
-        self.assertEqual(batch.batch_grade, 'Fe 500')
+        self.assertEqual(batch.batch_grade.grade_name, 'Fe 500')
         self.assertEqual(
             Batch.objects.filter(batch_code='PM-2026-005').count(),
             1,

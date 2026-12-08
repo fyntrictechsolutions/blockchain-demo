@@ -129,8 +129,12 @@ def _get_live_config():
     w3 = Web3(Web3.HTTPProvider(rpc_url))
     if not w3.is_address(contract_address):
         raise RuntimeError("CONTRACT_ADDRESS is not a valid Ethereum address.")
-    if w3.eth.chain_id != 11155111:
-        raise RuntimeError(f"RPC is connected to chain ID {w3.eth.chain_id}; expected Sepolia chain ID 11155111.")
+    try:
+        chain_id = w3.eth.chain_id
+    except (Web3Exception, RequestException) as exc:
+        raise RuntimeError("Unable to connect to the configured blockchain RPC.") from exc
+    if chain_id != 11155111:
+        raise RuntimeError(f"RPC is connected to chain ID {chain_id}; expected Sepolia chain ID 11155111.")
 
     account = w3.eth.account.from_key(private_key)
     contract = w3.eth.contract(address=w3.to_checksum_address(contract_address), abi=abi)
@@ -142,14 +146,20 @@ def register_batch_on_chain(batch_code: str, doc_hash: str) -> str:
     if not hasattr(contract.functions, "registerBatch"):
         raise RuntimeError("The configured ABI has no registerBatch function.")
 
-    function = contract.functions.registerBatch(batch_code, w3.to_bytes(hexstr=doc_hash))
-    tx = function.build_transaction({
-        "from": account.address,
-        "nonce": w3.eth.get_transaction_count(account.address),
-    })
-    tx["gas"] = w3.eth.estimate_gas(tx)
-    signed = w3.eth.account.sign_transaction(tx, account.key)
-    tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
+    try:
+        function = contract.functions.registerBatch(
+            batch_code,
+            w3.to_bytes(hexstr=doc_hash),
+        )
+        tx = function.build_transaction({
+            "from": account.address,
+            "nonce": w3.eth.get_transaction_count(account.address),
+        })
+        tx["gas"] = w3.eth.estimate_gas(tx)
+        signed = w3.eth.account.sign_transaction(tx, account.key)
+        tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
+    except (Web3Exception, RequestException, ValueError) as exc:
+        raise RuntimeError("Unable to submit the batch registration transaction.") from exc
     return tx_hash.hex()
 
 

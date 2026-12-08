@@ -159,7 +159,7 @@ export default function AdminProductsPage() {
       !normalizedSearch ||
       [
         product.name,
-        // product.steelBrand,
+        product.manufacturerName,
         product.description,
         ...productGrades,
       ]
@@ -752,7 +752,7 @@ export default function AdminProductsPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search product, brand, or grade"
+              placeholder="Search product, manufacturer, or grade"
               className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3 font-normal"
             />
           </label>
@@ -795,19 +795,19 @@ export default function AdminProductsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                  <td colSpan="8" className="p-6 text-center text-gray-500">
                     Loading saved products...
                   </td>
                 </tr>
               ) : loadError && products.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-red-700">
+                  <td colSpan="8" className="p-6 text-center text-red-700">
                     The saved product list is unavailable.
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                  <td colSpan="8" className="p-6 text-center text-gray-500">
                     No products match the current search and grade filters.
                   </td>
                 </tr>
@@ -821,10 +821,6 @@ export default function AdminProductsPage() {
 
                       <td className="break-words p-2 font-medium">
                         {product.name || "Steel product"}
-                      </td>
-
-                      <td className="break-words p-2">
-                        {/* {product.steelBrand || "—"} */}
                       </td>
 
                       <td className="break-words p-2">

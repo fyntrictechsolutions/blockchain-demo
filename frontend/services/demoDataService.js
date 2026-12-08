@@ -236,10 +236,19 @@ function normalizeGrade(grade, existing = []) {
     typeof grade === "string"
       ? true
       : Boolean(grade.is_active ?? grade.isActive ?? grade.active ?? true);
+  const pricePerTonne =
+    typeof grade === "object"
+      ? grade.pricePerTonne ??
+        grade.price_per_tonne ??
+        grade.grade_price_per_tonne
+      : undefined;
   return {
     id: String(grade?.id ?? grade?._id ?? previous?.id ?? makeId("grade")),
     name,
     active: isActive,
+    ...(pricePerTonne === undefined || pricePerTonne === ""
+      ? {}
+      : { pricePerTonne: Number(pricePerTonne) }),
   };
 }
 
@@ -373,16 +382,12 @@ export function getDemoProduct(id, { publicCatalog = false } = {}) {
 
 export function createDemoProduct(payload) {
   const name = String(payload.name || payload.product_name || "").trim();
-  const brand = String(
-    payload.steelBrand || payload.steel_brand || payload.brand || "",
-  ).trim();
   const rawGrades =
     payload.availableGrades ||
     payload.available_grades ||
     payload.grades ||
     (payload.grade ? [payload.grade] : []);
   if (!name) throw new Error("Product name is required.");
-  if (!brand) throw new Error("Brand name is required.");
   if (!Array.isArray(rawGrades) || rawGrades.length === 0) {
     throw new Error("Add at least one steel grade to the product.");
   }
@@ -393,7 +398,7 @@ export function createDemoProduct(payload) {
   const product = {
     id: makeId("product"),
     name,
-    steelBrand: brand,
+    manufacturerName: identity.company,
     availableGrades: grades,
     description: String(payload.description || "").trim(),
     pricePerTonne: Number(
@@ -592,11 +597,11 @@ export function getDemoBatches({ ownerScoped = true, includeArchived = true } = 
         ? {
             id: product.id,
             name: product.name,
-            steelBrand: product.steelBrand,
+            manufacturerName: product.manufacturerName || product.steelBrand || "",
           }
         : null,
       product_name: product?.name || "",
-      product_brand: product?.steelBrand || "",
+      manufacturer_name: product?.manufacturerName || product?.steelBrand || "",
       product_grade: batch.steelGrade,
       certificate_hash: batch.certificate?.sha256 || "",
       tx_hash: "",
@@ -702,7 +707,11 @@ export async function registerDemoBatch(form) {
       });
       return {
         ...batch,
-        product: { id: product.id, name: product.name, steelBrand: product.steelBrand },
+        product: {
+          id: product.id,
+          name: product.name,
+          manufacturerName: product.manufacturerName || product.steelBrand || "",
+        },
       };
     });
   } catch (error) {
@@ -764,10 +773,14 @@ export function getDemoPassport(batchCode) {
     batch: {
       ...batch,
       product: product
-        ? { id: product.id, name: product.name, steelBrand: product.steelBrand }
+        ? {
+            id: product.id,
+            name: product.name,
+            manufacturerName: product.manufacturerName || product.steelBrand || "",
+          }
         : null,
       product_name: product?.name || "",
-      product_brand: product?.steelBrand || "",
+      manufacturer_name: product?.manufacturerName || product?.steelBrand || "",
       grade: batch.steelGrade,
       certificate_name: batch.certificate?.name || "",
       certificate_hash: batch.certificate?.sha256 || "",

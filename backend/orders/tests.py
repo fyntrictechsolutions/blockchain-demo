@@ -6,7 +6,7 @@ from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import Company, User
-from catalog.models import Batch, Product
+from catalog.models import Batch, Product, ProductGrade
 from chain.models import ChainTx
 from .models import Order, OrderItem
 
@@ -33,14 +33,14 @@ class OrderRoleAccessTests(APITestCase):
             username='manufacturer_one',
             email='manufacturer_one@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.manufacturer_company,
         )
         self.other_manufacturer = User.objects.create_user(
             username='manufacturer_two',
             email='manufacturer_two@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.other_manufacturer_company,
         )
         self.buyer = User.objects.create_user(
@@ -69,17 +69,22 @@ class OrderRoleAccessTests(APITestCase):
         self.other_company_order = self.make_order(self.buyer, self.other_batch)
 
     def make_product(self, company, name):
-        return Product.objects.create(
+        product = Product.objects.create(
             product_company=company,
             product_name=name,
-            product_grade='Fe500',
-            product_price_per_tonne=Decimal('50000.00'),
         )
+        ProductGrade.objects.create(
+            grade_product=product,
+            grade_name='Fe500',
+            grade_price_per_tonne=Decimal('50000.00'),
+        )
+        return product
 
     def make_batch(self, product, code):
         return Batch.objects.create(
             batch_code=code,
             batch_product=product,
+            batch_grade=product.grades.get(grade_name='Fe500'),
             batch_quantity=Decimal('10.00'),
             batch_current_holder=product.product_company,
         )

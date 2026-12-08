@@ -146,7 +146,7 @@ class OrderReadSerializer(serializers.ModelSerializer):
             order.order_status != Order.OrderStatus.PLACED
             or user is None
             or not user.is_authenticated
-            or user.role != User.Role.MANUFACTURER
+            or user.role != User.Role.ADMIN
         ):
             return False
         if is_manufacturer_owner(user):

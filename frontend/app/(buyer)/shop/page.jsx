@@ -127,7 +127,7 @@ export default function ShopPage() {
         !gradeFilter || productGrades.includes(gradeFilter);
       const matchesSearch =
         !normalizedSearch ||
-        [product.name, product.steelBrand, product.description, ...productGrades]
+        [product.name, product.manufacturerName, product.description, ...productGrades]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(normalizedSearch));
       return matchesGrade && matchesSearch;
@@ -215,7 +215,7 @@ export default function ShopPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search product, brand, or grade"
+            placeholder="Search product, manufacturer, or grade"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
           />
         </label>

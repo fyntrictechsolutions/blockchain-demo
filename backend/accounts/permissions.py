@@ -8,7 +8,7 @@ class IsManufacturer(BasePermission):
         return bool(
             request.user
             and request.user.is_authenticated
-            and request.user.role == User.Role.MANUFACTURER
+            and request.user.role == User.Role.ADMIN
         )
 
 
@@ -16,7 +16,7 @@ def is_manufacturer_owner(user):
     return bool(
         user
         and user.is_authenticated
-        and user.role == User.Role.MANUFACTURER
+        and user.role == User.Role.ADMIN
         and user.is_superuser
     )
 
@@ -33,5 +33,5 @@ class IsManufacturerOrReadOnly(BasePermission):
         return bool(
             request.user
             and request.user.is_authenticated
-            and request.user.role == User.Role.MANUFACTURER
+            and request.user.role == User.Role.ADMIN
         )

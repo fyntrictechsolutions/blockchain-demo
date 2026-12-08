@@ -77,9 +77,9 @@ export default function ProductCard({
           </span>
         </div>
         <h3 className="mt-3 text-lg font-bold">{product.name}</h3>
-        {product.steelBrand && (
+        {product.manufacturerName && (
           <p className="mt-1 text-sm font-medium text-slate-600">
-            {product.steelBrand}
+            Manufacturer: {product.manufacturerName}
           </p>
         )}
         <p className="muted mt-1 text-sm">{product.description}</p>

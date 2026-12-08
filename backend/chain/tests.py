@@ -11,7 +11,7 @@ from rest_framework.test import APITestCase
 from web3.exceptions import TransactionNotFound
 
 from accounts.models import Company, User
-from catalog.models import Batch, Product
+from catalog.models import Batch, Product, ProductGrade
 from .models import ChainTx
 from .services import (
     _load_contract_abi,
@@ -35,25 +35,29 @@ class ChainTransactionAccessTests(APITestCase):
             username='transaction_manufacturer',
             email='transaction_manufacturer@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.company,
         )
         self.other_manufacturer = User.objects.create_user(
             username='other_manufacturer',
             email='other_manufacturer@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
             company=self.other_company,
         )
         product = Product.objects.create(
             product_company=self.company,
             product_name='Transaction Steel',
-            product_grade='Fe500',
-            product_price_per_tonne=Decimal('50000.00'),
+        )
+        grade = ProductGrade.objects.create(
+            grade_product=product,
+            grade_name='Fe500',
+            grade_price_per_tonne=Decimal('50000.00'),
         )
         batch = Batch.objects.create(
             batch_code='CHAIN-BATCH-1',
             batch_product=product,
+            batch_grade=grade,
             batch_quantity=Decimal('5.00'),
             batch_current_holder=self.company,
         )
@@ -67,7 +71,7 @@ class ChainTransactionAccessTests(APITestCase):
             username='transaction_owner',
             email='transaction_owner@example.test',
             password='StrongPass123!',
-            role=User.Role.MANUFACTURER,
+            role=User.Role.ADMIN,
         )
 
     @patch('chain.views.check_transaction_receipt')

@@ -18,6 +18,7 @@ import {
   normalizeBatch,
   registerBatch,
 } from "../../../services/productService";
+import { getChainTransactionStatus } from "../../../services/chainTransactionService";
 import { getAccessToken } from "../../../services/authService";
 import useDemoDataVersion from "../../../services/useDemoDataVersion";
 
@@ -56,12 +57,17 @@ function getBatchProduct(batch, products) {
       relatedProduct?.name ||
       product?.name ||
       "Steel product",
-    brand:
+    manufacturer:
+      batch.manufacturerName ||
+      batch.manufacturer_name ||
+      batch.product_company_name ||
       batch.product_brand ||
       batch.steel_brand ||
+      relatedProduct?.manufacturerName ||
+      relatedProduct?.manufacturer_name ||
       relatedProduct?.steelBrand ||
       relatedProduct?.steel_brand ||
-      relatedProduct?.brand ||
+      product?.manufacturerName ||
       product?.steelBrand ||
       "—",
     grade:
@@ -92,6 +98,7 @@ export default function AdminBatchesPage() {
   const [batchesLoading, setBatchesLoading] = useState(true);
   const [productError, setProductError] = useState("");
   const [batchError, setBatchError] = useState("");
+  const [statusRefreshIssue, setStatusRefreshIssue] = useState(null);
   const [certificateFile, setCertificateFile] = useState(null);
   const [certificateHash, setCertificateHash] = useState("");
   const [hashing, setHashing] = useState(false);
@@ -331,7 +338,7 @@ export default function AdminBatchesPage() {
         DEMO_MODE
           ? `Batch ${batchCode} saved in this browser (demo only). No blockchain transaction was submitted.`
           : txHash
-            ? `Batch ${batchCode} registered. Transaction: ${txHash}`
+            ? `Batch ${batchCode} registered. Transaction pending: ${txHash}`
             : `Batch ${batchCode} registered by the API. Blockchain confirmation was not included in its response.`,
         "success",
       );
@@ -351,6 +358,87 @@ export default function AdminBatchesPage() {
     !batchesLoading &&
     !productError &&
     !batchError;
+
+  const pendingTransactions = batches.filter((batch) => {
+    const txHash = batch.tx_hash || batch.transaction_hash || "";
+    const status = String(
+      batch.transaction_status ||
+        batch.blockchain_status ||
+        batch.tx_status ||
+        batch.txStatus ||
+        "",
+    ).toUpperCase();
+    return !DEMO_MODE && txHash && status === "PENDING";
+  });
+  const pendingTransactionSignature = pendingTransactions
+    .map((batch) => batch.tx_hash || batch.transaction_hash)
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    if (!pendingTransactionSignature) {
+      return undefined;
+    }
+
+    let active = true;
+    const pendingHashes = pendingTransactionSignature.split(",");
+    const refreshStatuses = async () => {
+      const results = await Promise.all(
+        pendingHashes.map(async (txHash) => {
+          try {
+            return {
+              txHash,
+              data: await getChainTransactionStatus(txHash, getAccessToken()),
+            };
+          } catch (error) {
+            return { txHash, error };
+          }
+        }),
+      );
+
+      if (!active) return;
+      const failure = results.find((result) => result.error);
+      if (failure) {
+        setStatusRefreshIssue({
+          signature: pendingTransactionSignature,
+          message: `Unable to refresh blockchain status: ${failure.error.message}`,
+        });
+      } else {
+        setStatusRefreshIssue(null);
+      }
+      const statusByHash = new Map(
+        results
+          .filter((result) => result.data)
+          .map((result) => [result.txHash, result.data]),
+      );
+      setBatches((current) =>
+        current.map((batch) => {
+          const txHash = batch.tx_hash || batch.transaction_hash || "";
+          const result = statusByHash.get(txHash);
+          if (!result) return batch;
+          return {
+            ...batch,
+            transaction_status: result.status,
+            blockchain_status: result.status,
+            tx_status: result.status,
+            txStatus: result.status,
+            block_number: result.block_number,
+            etherscan_url: result.etherscan_url,
+          };
+        }),
+      );
+    };
+
+    void refreshStatuses();
+    const intervalId = window.setInterval(() => {
+      void refreshStatuses();
+    }, 15000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [pendingTransactionSignature]);
 
   return (
     <>
@@ -396,6 +484,11 @@ export default function AdminBatchesPage() {
             is disabled until the API can check existing Batch IDs.
           </p>
         )}
+        {statusRefreshIssue?.signature === pendingTransactionSignature && (
+          <p role="status" className="mt-3 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+            {statusRefreshIssue.message}
+          </p>
+        )}
 
         {!productsLoading && (productError || !productsAvailable) && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
@@ -429,7 +522,7 @@ export default function AdminBatchesPage() {
                 {activeProducts.map((product) => (
                   <option key={product.id} value={product.id}>
                     {product.name || "Steel product"} –{" "}
-                    {product.steelBrand || "Brand not provided"}
+                    {product.manufacturerName || "Manufacturer not provided"}
                   </option>
                 ))}
               </select>
@@ -438,8 +531,8 @@ export default function AdminBatchesPage() {
             {selectedProduct && (
               <>
                 <label className="text-sm font-medium text-gray-700">
-                  Steel Brand
-                  <input readOnly value={selectedProduct.steelBrand} className="mt-1 w-full rounded-lg border border-gray-300 bg-gray-50 p-3 text-gray-600" />
+                  Manufacturer
+                  <input readOnly value={selectedProduct.manufacturerName || "—"} className="mt-1 w-full rounded-lg border border-gray-300 bg-gray-50 p-3 text-gray-600" />
                 </label>
                 <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
                   Steel Grade <span className="required-indicator" aria-hidden="true">*</span>
@@ -533,8 +626,8 @@ export default function AdminBatchesPage() {
               className="w-full rounded-lg border border-gray-300 p-3 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
             />
             <p className="mt-2 text-xs text-gray-500">
-              PDF only, maximum 10 MB. The PDF and local fingerprint are saved
-              for this demo only; blockchain registration is not performed.
+              PDF only, maximum 10 MB. The certificate is stored with this batch;
+              its blockchain transaction status is refreshed below.
             </p>
           </div>
           {DEMO_MODE && (
@@ -642,7 +735,7 @@ export default function AdminBatchesPage() {
               <tr>
                 <th className="p-3">Batch ID</th>
                 <th className="p-3">Product</th>
-                <th className="p-3">Steel Brand</th>
+                <th className="p-3">Manufacturer</th>
                 <th className="p-3">Grade</th>
                 <th className="p-3">Manufacturing Date</th>
                 <th className="p-3">Original Quantity</th>
@@ -686,9 +779,11 @@ export default function AdminBatchesPage() {
                   const txHash =
                     batch.tx_hash || batch.transaction_hash || "";
                   const blockchainStatus =
+                    batch.transaction_status ||
                     batch.blockchain_status ||
                     batch.tx_status ||
-                    (txHash ? "Submitted" : "Not confirmed by API");
+                    batch.txStatus ||
+                    (txHash ? "PENDING" : "Not submitted");
                   const certificateHash =
                     batch.certificate_hash ||
                     batch.document_hash ||
@@ -699,7 +794,7 @@ export default function AdminBatchesPage() {
                     <tr key={batch.id} className="border-t align-top">
                       <td className="p-3 font-medium">{code}</td>
                       <td className="p-3">{product.name}</td>
-                      <td className="p-3">{product.brand}</td>
+                      <td className="p-3">{product.manufacturer}</td>
                       <td className="p-3">{product.grade}</td>
                       <td className="p-3">
                         {batch.manufacturing_date ||
@@ -727,9 +822,17 @@ export default function AdminBatchesPage() {
                       <td className="p-3">
                         <span className="text-xs">{blockchainStatus}</span>
                         {txHash && (
-                          <p className="mt-1 break-all font-mono text-xs text-gray-500">
+                          <a
+                            href={
+                              batch.etherscan_url ||
+                              `https://sepolia.etherscan.io/tx/${encodeURIComponent(txHash)}`
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 block break-all font-mono text-xs text-blue-700 hover:underline"
+                          >
                             {txHash}
-                          </p>
+                          </a>
                         )}
                       </td>
                       <td className="p-3">

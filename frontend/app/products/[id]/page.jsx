@@ -244,7 +244,7 @@ export default function ProductDetailsPage() {
           </h1>
 
           <p className="muted mt-2">
-            {product.steelBrand}
+            Manufacturer: {product.manufacturerName || "—"}
           </p>
 
           <p className="muted mt-3 leading-7">

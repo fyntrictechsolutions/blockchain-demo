@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from accounts.models import Company, User
-from catalog.models import Product
+from catalog.models import Product, ProductGrade
 
 
 class Command(BaseCommand):
@@ -57,22 +57,25 @@ class Command(BaseCommand):
 
         for product_data in products:
 
-            Product.objects.get_or_create(
+            product, _ = Product.objects.get_or_create(
                 product_company=manufacturer,
                 product_name=product_data["product_name"],
-                product_grade=product_data["product_grade"],
+                defaults={"product_is_active": True},
+            )
+            ProductGrade.objects.update_or_create(
+                grade_product=product,
+                grade_name=product_data["product_grade"],
                 defaults={
-                    "product_price_per_tonne":
-                        product_data["product_price_per_tonne"],
-                    "product_is_active": True,
-                }
+                    "grade_price_per_tonne": product_data["product_price_per_tonne"],
+                    "grade_is_active": True,
+                },
             )
 
         manufacturer_user, _ = User.objects.get_or_create(
             username='manufacturer',
             defaults={
                 'email': 'manufacturer@proofmesh.local',
-                'role': User.Role.MANUFACTURER,
+                'role': User.Role.ADMIN,
                 'company': manufacturer,
             },
         )
@@ -94,7 +97,7 @@ class Command(BaseCommand):
             username='admin',
             defaults={
                 'email': 'admin@proofmesh.local',
-                'role': User.Role.MANUFACTURER,
+                'role': User.Role.ADMIN,
                 'is_staff': True,
                 'is_superuser': True,
                 'company': manufacturer,

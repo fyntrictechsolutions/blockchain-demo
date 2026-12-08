@@ -54,10 +54,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_role(self, value):
-        if value not in (User.Role.BUYER, User.Role.MANUFACTURER):
+        if value not in (User.Role.BUYER, User.Role.ADMIN):
             raise serializers.ValidationError(
-                'Only buyer or manufacturer accounts can be created through public registration. '
-                'Manufacturer owner accounts must be provisioned securely.'
+                'Only buyer or admin accounts can be created through public registration.'
             )
         return value
 
@@ -73,7 +72,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         role = validated_data['role']
         company_type = (
             Company.CompanyType.MANUFACTURER
-            if role == User.Role.MANUFACTURER
+            if role == User.Role.ADMIN
             else Company.CompanyType.BUYER
         )
         company = Company.objects.create(

@@ -35,7 +35,7 @@ class ChainTransactionStatusView(APIView):
             getattr(tx.chain_tx_to_company, 'company_id', None),
         }
         if not is_manufacturer_owner(user) and (
-            user.role != User.Role.MANUFACTURER
+            user.role != User.Role.ADMIN
             or user.company_id not in associated_company_ids
         ):
             return Response({'detail': 'Not authorized to view this transaction.'}, status=403)

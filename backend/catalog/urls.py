@@ -17,6 +17,7 @@ router.register(r'batches', BatchViewSet, basename='batch')
 
 # 3. The API URLs are determined automatically by the router
 urlpatterns = [
+    path('admin/dashboard/', ManufacturerDashboardView.as_view(), name='admin-dashboard'),
     path('manufacturer/dashboard/', ManufacturerDashboardView.as_view(), name='manufacturer-dashboard'),
     path('passport/<str:batch_code>/', PublicPassportView.as_view(), name='public-passport'),
     path('batches/<str:batch_code>/tamper-test-certificate/', TamperTestCertificateView.as_view(), name='tamper-test-certificate'),

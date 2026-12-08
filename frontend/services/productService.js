@@ -124,6 +124,14 @@ function normalizeGrades(product) {
 
         name: normalizedName,
 
+        pricePerTonne:
+          typeof grade === "object"
+            ? grade.pricePerTonne ??
+              grade.price_per_tonne ??
+              grade.grade_price_per_tonne ??
+              ""
+            : "",
+
         active:
           typeof grade === "object"
             ? Boolean(
@@ -174,10 +182,13 @@ export function normalizeProduct(product) {
       product.product_name ||
       "",
 
-    steelBrand:
+    manufacturerName:
+      product.manufacturerName ||
+      product.manufacturer_name ||
+      product.product_company_name ||
+      product.company_name ||
       product.steelBrand ||
       product.steel_brand ||
-      product.product_company_name ||
       product.brand ||
       "",
 
@@ -293,6 +304,13 @@ export function normalizeBatch(batch) {
       batch?.grade ??
       "",
 
+    manufacturerName:
+      batch?.manufacturer_name ??
+      batch?.product_company_name ??
+      batch?.product_brand ??
+      batch?.steel_brand ??
+      "",
+
     manufacturing_date:
       batch?.manufacturing_date ??
       batch?.batch_manufacturing_date,
@@ -339,12 +357,20 @@ function prepareGrades(grades) {
 
     seen.add(key);
 
+    const pricePerTonne =
+      typeof grade === "object"
+        ? grade.pricePerTonne ?? grade.price_per_tonne ?? grade.grade_price_per_tonne
+        : undefined;
+
     return {
       grade: name,
       is_active:
         typeof grade === "object"
           ? Boolean(grade.active ?? grade.is_active ?? true)
           : true,
+      ...(pricePerTonne === undefined || pricePerTonne === ""
+        ? {}
+        : { price_per_tonne: pricePerTonne }),
     };
   });
 }

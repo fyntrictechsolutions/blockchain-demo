@@ -5,7 +5,7 @@ class ManufacturerAdminSite(AdminSite):
     def has_permission(self, request):
         return (
             super().has_permission(request)
-            and getattr(request.user, 'role', None) in {'ADMIN', 'MANUFACTURER'}
+            and getattr(request.user, 'role', None) == 'ADMIN'
         )
 
 

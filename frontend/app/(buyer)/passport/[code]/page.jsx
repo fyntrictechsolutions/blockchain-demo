@@ -233,9 +233,12 @@ export default function PassportPage() {
             {[
               ["Product", batch.product_name || product.name || "—"],
               [
-                "Brand",
-                batch.product_brand ||
+                "Manufacturer",
+                batch.manufacturer_name ||
+                  batch.product_company_name ||
+                  batch.product_brand ||
                   batch.steel_brand ||
+                  product.manufacturerName ||
                   product.steelBrand ||
                   product.steel_brand ||
                   product.brand ||

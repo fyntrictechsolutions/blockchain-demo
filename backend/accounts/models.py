@@ -8,7 +8,7 @@ class User(AbstractUser):
     phone_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
 
     class Role(models.TextChoices):
-        MANUFACTURER = 'MANUFACTURER', 'Manufacturer'
+        ADMIN = 'ADMIN', 'Admin'
         BUYER = 'BUYER', 'Buyer'
 
     role = models.CharField(

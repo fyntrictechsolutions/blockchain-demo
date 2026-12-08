@@ -120,6 +120,7 @@ function PassportPreview({ entry }) {
   const holder =
     batch.current_holder ||
     batch.manufacturer_name ||
+    batch.product_company_name ||
     batch.product_brand ||
     "";
 

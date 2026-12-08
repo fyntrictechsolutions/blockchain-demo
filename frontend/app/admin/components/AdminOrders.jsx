@@ -116,7 +116,7 @@ export function AdminOrdersProvider({ children }) {
   const dataVersion = useDemoDataVersion();
   const { token, role, isAuthenticated, ready } = useAuth();
 
-  const isManufacturer = ready && isAuthenticated && role === "admin";
+  const isManufacturer = ready && isAuthenticated && role === "manufacturer";
 
   useEffect(() => {
     let active = true;

@@ -34,7 +34,7 @@ class OrderListCreateView(generics.ListCreateAPIView):
             return qs
         if user.role == User.Role.BUYER:
             return qs.filter(order_placed_by=user)
-        if user.role == User.Role.MANUFACTURER and user.company_id:
+        if user.role == User.Role.ADMIN and user.company_id:
             return qs.filter(
                 items__order_item_batch__batch_product__product_company_id=user.company_id
             ).distinct()
@@ -203,7 +203,7 @@ class OrderDeliverView(APIView):
 
     def post(self, request, pk):
         user = request.user
-        if user.role != User.Role.MANUFACTURER:
+        if user.role != User.Role.ADMIN:
             return Response(
                 {'detail': 'Only manufacturers can update delivery status.'},
                 status=status.HTTP_403_FORBIDDEN,

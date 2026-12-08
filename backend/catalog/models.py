@@ -4,7 +4,6 @@ from django.db.models import F, Q
 from accounts.models import Company
 
 
-# 1. Product Model
 class Product(models.Model):
 
     product_id = models.AutoField(primary_key=True)
@@ -16,12 +15,6 @@ class Product(models.Model):
     )
 
     product_name = models.CharField(max_length=255)
-    product_grade = models.CharField(max_length=50)
-
-    product_price_per_tonne = models.DecimalField(
-        max_digits=10,
-        decimal_places=2
-    )
 
     product_description = models.TextField(blank=True)
     product_is_active = models.BooleanField(default=True)
@@ -30,10 +23,38 @@ class Product(models.Model):
     product_updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.product_name} - {self.product_grade}"
+        return self.product_name
 
 
-# 2. Batch Model
+class ProductGrade(models.Model):
+    grade_id = models.AutoField(primary_key=True)
+
+    grade_product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='grades',
+    )
+
+    grade_name = models.CharField(max_length=50)
+    grade_price_per_tonne = models.DecimalField(max_digits=10, decimal_places=2)
+    grade_is_active = models.BooleanField(default=True)
+
+    grade_created_at = models.DateTimeField(auto_now_add=True)
+    grade_updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['grade_id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['grade_product', 'grade_name'],
+                name='unique_grade_per_product',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.grade_product.product_name} - {self.grade_name}'
+
+
 class Batch(models.Model):
 
     batch_id = models.AutoField(primary_key=True)
@@ -49,6 +70,12 @@ class Batch(models.Model):
         related_name='batches'
     )
 
+    batch_grade = models.ForeignKey(
+        ProductGrade,
+        on_delete=models.PROTECT,
+        related_name='batches',
+    )
+
     batch_quantity = models.DecimalField(
         max_digits=12,
         decimal_places=2
@@ -58,12 +85,6 @@ class Batch(models.Model):
         max_digits=12,
         decimal_places=2,
         default=None,
-    )
-
-    batch_grade = models.CharField(
-        max_length=50,
-        blank=True,
-        default='',
     )
 
     batch_current_holder = models.ForeignKey(
@@ -101,7 +122,6 @@ class Batch(models.Model):
         return self.batch_code
 
 
-# 3. Document Model
 class Document(models.Model):
 
     class DocumentType(models.TextChoices):

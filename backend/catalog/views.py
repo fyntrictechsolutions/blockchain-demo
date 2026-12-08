@@ -21,14 +21,31 @@ from chain.models import ChainTx
 from chain.services import (
     hash_file,
     register_batch_on_chain,
-    wait_for_transaction_receipt,
 )
 from orders.models import Order
+from orders.serializers import OrderReadSerializer
 from .models import Batch, Document, Product
 from .serializers import BatchSerializer, ProductSerializer
 
 
 logger = logging.getLogger(__name__)
+
+
+def validate_certificate_upload(pdf_file):
+    if not pdf_file:
+        raise ValidationError({'certificate': 'A PDF certificate is required.'})
+    if not pdf_file.name.lower().endswith('.pdf'):
+        raise ValidationError({'certificate': 'The certificate must be a PDF.'})
+    if pdf_file.size == 0 or pdf_file.size > 10 * 1024 * 1024:
+        raise ValidationError({
+            'certificate': 'The PDF must be non-empty and no larger than 10 MB.',
+        })
+    if pdf_file.read(5) != b'%PDF-':
+        pdf_file.seek(0)
+        raise ValidationError({
+            'certificate': 'The uploaded file does not contain a valid PDF signature.',
+        })
+    pdf_file.seek(0)
 
 
 class ProductViewSet(viewsets.ModelViewSet):
@@ -39,7 +56,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-        if user.is_authenticated and user.role == User.Role.MANUFACTURER:
+        if user.is_authenticated and user.role == User.Role.ADMIN:
             if is_manufacturer_owner(user):
                 return queryset
             if user.company_id:
@@ -50,7 +67,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if (
-            user.role != User.Role.MANUFACTURER
+            user.role != User.Role.ADMIN
             or user.company is None
             or user.company.company_type != 'MANUFACTURER'
         ):
@@ -81,6 +98,7 @@ class BatchViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset().select_related(
             'batch_product__product_company',
             'batch_current_holder',
+            'batch_grade',
         ).prefetch_related(
             'documents',
             'chain_transactions',
@@ -97,7 +115,7 @@ class BatchViewSet(viewsets.ModelViewSet):
             ),
         )
         user = self.request.user
-        if user.is_authenticated and user.role == User.Role.MANUFACTURER:
+        if user.is_authenticated and user.role == User.Role.ADMIN:
             if is_manufacturer_owner(user):
                 return queryset
             if user.company_id:
@@ -107,7 +125,7 @@ class BatchViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         user = request.user
-        if user.role != User.Role.MANUFACTURER:
+        if user.role != User.Role.ADMIN:
             raise ValidationError('Only manufacturers can register batches.')
         if (
             user.company is None or user.company.company_type != 'MANUFACTURER'
@@ -117,22 +135,23 @@ class BatchViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         pdf_file = request.FILES.get('certificate') or request.FILES.get('document_file')
-        if not pdf_file:
-            raise ValidationError({'certificate': 'A PDF certificate is required.'})
-        if not pdf_file.name.lower().endswith('.pdf'):
-            raise ValidationError({'certificate': 'The certificate must be a PDF.'})
-        if pdf_file.size == 0 or pdf_file.size > 10 * 1024 * 1024:
-            raise ValidationError({'certificate': 'The PDF must be non-empty and no larger than 10 MB.'})
+        validate_certificate_upload(pdf_file)
 
         product_id = request.data.get('batch_product') or request.data.get('product')
         product = get_object_or_404(Product, pk=product_id)
+        if not product.product_is_active:
+            raise ValidationError({'batch_product': 'Archived products cannot receive new batches.'})
         if not is_manufacturer_owner(user) and product.product_company_id != user.company_id:
             raise ValidationError("You cannot register a batch for another manufacturer's product.")
 
-        batch_grade = serializer.validated_data.get('batch_grade', '').strip()
-        if not batch_grade:
+        batch_grade_name = str(request.data.get('batch_grade', '')).strip()
+        if not batch_grade_name:
             raise ValidationError({'batch_grade': 'A steel grade is required.'})
-        if batch_grade != product.product_grade:
+        batch_grade = product.grades.filter(
+            grade_name__iexact=batch_grade_name,
+            grade_is_active=True,
+        ).first()
+        if batch_grade is None:
             raise ValidationError({
                 'batch_grade': 'Select a grade available for the chosen product.',
             })
@@ -154,31 +173,40 @@ class BatchViewSet(viewsets.ModelViewSet):
                 document_file=pdf_file,
                 document_sha256=doc_hash[2:],
             )
-            tx_hash = register_batch_on_chain(
-                batch_code=batch.batch_code,
-                doc_hash=doc_hash,
-            )
             chain_tx = ChainTx.objects.create(
                 chain_tx_batch=batch,
                 chain_tx_kind=ChainTx.TransactionType.REGISTER_BATCH,
                 chain_tx_from_company=batch.batch_current_holder,
-                chain_tx_hash=tx_hash,
                 chain_tx_status=ChainTx.TransactionStatus.PENDING,
             )
 
         try:
-            receipt = wait_for_transaction_receipt(tx_hash)
+            tx_hash = register_batch_on_chain(
+                batch_code=batch.batch_code,
+                doc_hash=doc_hash,
+            )
         except RuntimeError as exc:
-            logger.warning(
-                "Receipt check unavailable for ChainTx %s; leaving it PENDING (%s).",
+            chain_tx.chain_tx_status = ChainTx.TransactionStatus.FAILED
+            chain_tx.save(update_fields=['chain_tx_status'])
+            logger.error(
+                "Blockchain submission failed for ChainTx %s (%s).",
                 chain_tx.pk,
                 type(exc).__name__,
             )
-        else:
-            if receipt['status'] != ChainTx.TransactionStatus.PENDING:
-                chain_tx.chain_tx_status = receipt['status']
-                chain_tx.chain_tx_block_number = receipt['block_number']
-                chain_tx.save(update_fields=['chain_tx_status', 'chain_tx_block_number'])
+            return Response(
+                {
+                    'detail': (
+                        'The batch and certificate were saved, but blockchain '
+                        'submission failed. Check the transaction log before retrying.'
+                    ),
+                    'batch_code': batch.batch_code,
+                    'transaction_status': chain_tx.chain_tx_status,
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        chain_tx.chain_tx_hash = tx_hash
+        chain_tx.save(update_fields=['chain_tx_hash'])
 
         response_data = BatchSerializer(batch, context={'request': request}).data
         response_data.update({
@@ -204,10 +232,10 @@ class TamperTestCertificateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         pdf_file = request.FILES.get('certificate')
-        if not pdf_file:
-            return Response({'detail': 'A modified PDF certificate is required.'}, status=status.HTTP_400_BAD_REQUEST)
-        if not pdf_file.name.lower().endswith('.pdf') or pdf_file.size == 0 or pdf_file.size > 10 * 1024 * 1024:
-            return Response({'detail': 'The replacement must be a non-empty PDF no larger than 10 MB.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_certificate_upload(pdf_file)
+        except ValidationError as exc:
+            return Response({'detail': exc.detail}, status=status.HTTP_400_BAD_REQUEST)
 
         document = batch.documents.order_by('-document_uploaded_at').first()
         if not document:
@@ -242,6 +270,9 @@ class ManufacturerDashboardView(APIView):
                     'total_products': 0,
                     'registered_batches': 0,
                     'orders': 0,
+                    'total_orders': 0,
+                    'pending_orders': 0,
+                    'recent_orders': [],
                     'blockchain_transactions': 0,
                 })
             products = products.filter(product_company_id=company_id)
@@ -255,10 +286,27 @@ class ManufacturerDashboardView(APIView):
                 | Q(chain_tx_to_company_id=company_id)
             ).distinct()
 
+        order_count = orders.count()
+        recent_orders = orders.select_related(
+            'order_buyer_company',
+            'order_placed_by',
+        ).prefetch_related(
+            'items__order_item_batch__batch_product__product_company',
+        ).order_by('-order_created_at')[:5]
+
         return Response({
             'total_products': products.count(),
             'registered_batches': batches.count(),
-            'orders': orders.count(),
+            'orders': order_count,
+            'total_orders': order_count,
+            'pending_orders': orders.filter(
+                order_status=Order.OrderStatus.PLACED,
+            ).count(),
+            'recent_orders': OrderReadSerializer(
+                recent_orders,
+                many=True,
+                context={'request': request},
+            ).data,
             'blockchain_transactions': transactions.count(),
         })
 
@@ -271,6 +319,7 @@ class PublicPassportView(APIView):
             Batch.objects.select_related(
                 'batch_product__product_company',
                 'batch_current_holder',
+                'batch_grade',
             ).prefetch_related('documents', 'chain_transactions'),
             batch_code=batch_code,
         )
@@ -327,8 +376,8 @@ class PublicPassportView(APIView):
             'batch': {
                 'batch_code': batch.batch_code,
                 'product_name': product.product_name,
-                'product_brand': product.product_company.company_name,
-                'steel_grade': product.product_grade,
+                'manufacturer_name': product.product_company.company_name,
+                'steel_grade': batch.batch_grade.grade_name,
                 'quantity': str(batch.batch_quantity),
                 'manufacturing_date': batch.batch_manufacturing_date.isoformat() if batch.batch_manufacturing_date else '',
                 'current_holder': batch.batch_current_holder.company_name,
