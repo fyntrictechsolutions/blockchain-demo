@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ProductCard from "../../../components/ProductCard";
-import AdminToast from "../../manufacturer/components/AdminToast";
+import AdminToast from "../../admin/components/AdminToast";
 import { useCart } from "../../../context/CartContext";
 import { DEMO_MODE } from "../../../services/dataMode";
 import { getPassport } from "../../../services/orderService";

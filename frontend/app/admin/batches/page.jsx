@@ -405,7 +405,7 @@ export default function AdminBatchesPage() {
                 : "No products available. Please add a product first."}
             </p>
             <Link
-              href="/manufacturer/products"
+              href="/admin/products"
               className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"
             >
               Add Product

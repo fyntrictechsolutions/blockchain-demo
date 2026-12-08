@@ -6,11 +6,13 @@ import { useState } from "react";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { GoogleLogin } from "@react-oauth/google";
-import AdminToast from "../manufacturer/components/AdminToast";
+import AdminToast from "../admin/components/AdminToast";
+
 import {
   loginUser,
   saveAuthSession,
   googleLogin,
+  normalizeRole,
 } from "../../services/authService";
 
 export default function LoginPage() {
@@ -25,8 +27,31 @@ export default function LoginPage() {
 
   const router = useRouter();
 
+  // Redirect according to the authenticated user's role
+  function redirectByRole(user) {
+    const role = normalizeRole(user?.role);
+
+    if (role === "manufacturer") {
+      router.replace("/admin");
+      return;
+    }
+
+    if (role === "buyer") {
+      router.replace("/buyer");
+      return;
+    }
+
+    throw new Error(
+      "Your account role is not recognized. Please contact the administrator.",
+    );
+  }
+
+  // Normal username/password login
   async function submit(event) {
     event.preventDefault();
+
+    if (busy) return;
+
     setError("");
     setBusy(true);
 
@@ -38,32 +63,26 @@ export default function LoginPage() {
 
       const user = saveAuthSession(data);
 
-      // Support both old and current role names.
-      const role = user.role?.toLowerCase();
-
-      if (role === "admin" || role === "manufacturer") {
-        router.replace("/admin");
-      } else if (role === "buyer") {
-        router.replace("/buyer");
-      } else {
-        throw new Error("Your account role is not recognized.");
-      }
+      redirectByRole(user);
     } catch (requestError) {
       setError(
-        requestError.message || "Unable to login. Please try again."
+        requestError?.message ||
+          "Unable to login. Please try again.",
       );
     } finally {
       setBusy(false);
     }
   }
 
-  // Google Login
+  // Google login
   async function handleGoogleSuccess(response) {
+    if (busy) return;
+
     setError("");
     setBusy(true);
 
     try {
-      if (!response.credential) {
+      if (!response?.credential) {
         throw new Error("Google authentication failed.");
       }
 
@@ -71,18 +90,11 @@ export default function LoginPage() {
 
       const user = saveAuthSession(data);
 
-      const role = user.role?.toLowerCase();
-
-      if (role === "admin" || role === "manufacturer") {
-        router.replace("/admin");
-      } else if (role === "buyer") {
-        router.replace("/buyer");
-      } else {
-        throw new Error("Your account role is not recognized.");
-      }
+      redirectByRole(user);
     } catch (requestError) {
       setError(
-        requestError.message || "Google login failed. Please try again."
+        requestError?.message ||
+          "Google login failed. Please try again.",
       );
     } finally {
       setBusy(false);
@@ -102,7 +114,6 @@ export default function LoginPage() {
         {/* LEFT SIDE - BRANDING */}
 
         <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-blue-800 p-10 text-white lg:flex">
-
           <div>
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15">
@@ -146,7 +157,6 @@ export default function LoginPage() {
               </div>
             </div>
           </div>
-
         </div>
 
         {/* RIGHT SIDE - LOGIN FORM */}
@@ -156,9 +166,7 @@ export default function LoginPage() {
             onSubmit={submit}
             className="w-full max-w-md space-y-3"
           >
-
             <div className="mb-5 text-center lg:text-left">
-
               <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 lg:hidden">
                 <ShieldCheck size={27} />
               </div>
@@ -174,7 +182,6 @@ export default function LoginPage() {
               <p className="mt-2 text-sm text-slate-500">
                 Access your ProofMesh Mart account.
               </p>
-
             </div>
 
             {/* USERNAME */}
@@ -195,6 +202,7 @@ export default function LoginPage() {
                 autoComplete="username"
                 placeholder="Enter your username"
                 value={form.username}
+                disabled={busy}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
@@ -217,7 +225,6 @@ export default function LoginPage() {
               </label>
 
               <div className="relative">
-
                 <input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
@@ -225,6 +232,7 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   placeholder="Enter your password"
                   value={form.password}
+                  disabled={busy}
                   onChange={(event) =>
                     setForm((current) => ({
                       ...current,
@@ -236,6 +244,7 @@ export default function LoginPage() {
 
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() =>
                     setShowPassword((visible) => !visible)
                   }
@@ -251,7 +260,6 @@ export default function LoginPage() {
                     <Eye size={19} />
                   )}
                 </button>
-
               </div>
             </div>
 
@@ -280,9 +288,11 @@ export default function LoginPage() {
 
             <div className="flex items-center gap-3 py-1">
               <span className="h-px flex-1 bg-slate-200" />
+
               <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">
                 Or continue with
               </span>
+
               <span className="h-px flex-1 bg-slate-200" />
             </div>
 
@@ -293,6 +303,7 @@ export default function LoginPage() {
                 onSuccess={handleGoogleSuccess}
                 onError={() => {
                   setError("Google authentication failed.");
+                  setBusy(false);
                 }}
                 theme="outline"
                 size="large"
@@ -313,10 +324,8 @@ export default function LoginPage() {
                 Register
               </Link>
             </p>
-
           </form>
         </div>
-
       </div>
     </main>
   );
