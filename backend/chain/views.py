@@ -2,10 +2,12 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from django.shortcuts import get_object_or_404
-
+from rest_framework.generics import ListAPIView
 from .models import ChainTx
 from .services import check_transaction_receipt
 from catalog.models import Batch
+from .serializers import ChainTxSerializer 
+from accounts.permissions import IsAdmin  
 
 
 ETHERSCAN_TX_URL = "https://sepolia.etherscan.io/tx/"
@@ -136,3 +138,23 @@ class TransactionStatusView(APIView):
             'block_number': chain_tx.chain_tx_block_number,
             'etherscan_url': ETHERSCAN_TX_URL + tx_hash
         })
+
+
+class ChainTransactionListView(ListAPIView):             
+    # Admin only: the blockchain transactions of the admin's own company
+    serializer_class = ChainTxSerializer                
+    permission_classes = [IsAdmin]                       
+    pagination_class = None  # the page expects a plain list   
+
+    def get_queryset(self):                             
+        company = self.request.user.company             
+        if company is None:                              
+            return ChainTx.objects.none()                
+        return (                                         
+            ChainTx.objects                             
+            .filter(chain_tx_batch__batch_product__product_company=company)  
+            .select_related('chain_tx_batch')           
+            .order_by('-chain_tx_created_at')            
+        )                
+        
+

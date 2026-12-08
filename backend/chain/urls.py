@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import PassportView, TransactionStatusView
+from .views import PassportView, TransactionStatusView, ChainTransactionListView  
 
 urlpatterns = [
     path(
@@ -12,6 +12,12 @@ urlpatterns = [
         'chain/tx/<str:tx_hash>/',
         TransactionStatusView.as_view(),
         name='transaction-status'
+    ),
+
+    path(
+        'chain/transactions/',                           # NEW
+        ChainTransactionListView.as_view(),              # NEW
+        name='chain-transactions'                        # NEW
     ),
     # Old path, kept so nothing that already uses it breaks
     path(
