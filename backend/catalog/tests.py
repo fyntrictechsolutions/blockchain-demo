@@ -102,7 +102,7 @@ class PublicCatalogApiTests(TestCase):
         )
 
     def test_manufacturer_dashboard_is_authenticated_and_company_scoped(self):
-        response = self.client.get('/api/manufacturer/dashboard/')
+        response = self.client.get('/api/admin/dashboard/')
         self.assertIn(response.status_code, (401, 403))
 
         user = User.objects.create_user(
@@ -113,7 +113,7 @@ class PublicCatalogApiTests(TestCase):
             company=self.manufacturer,
         )
         self.client.force_authenticate(user=user)
-        response = self.client.get('/api/manufacturer/dashboard/')
+        response = self.client.get('/api/admin/dashboard/')
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total_products'], 1)
@@ -131,7 +131,7 @@ class PublicCatalogApiTests(TestCase):
             company=buyer_company,
         )
         self.client.force_authenticate(user=buyer)
-        self.assertEqual(self.client.get('/api/manufacturer/dashboard/').status_code, 403)
+        self.assertEqual(self.client.get('/api/admin/dashboard/').status_code, 403)
 
     def test_public_passport_returns_real_batch_details(self):
         response = self.client.get("/api/passport/PM-2026-004/")
