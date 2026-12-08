@@ -21,24 +21,24 @@ import {
 } from "lucide-react";
 
 const menuItems = [
-  { name: "Dashboard", href: "/manufacturer", icon: LayoutDashboard },
-  { name: "Products", href: "/manufacturer/products", icon: Package },
-  { name: "Registered Batches", href: "/manufacturer/batches", icon: Layers },
-  { name: "Orders", href: "/manufacturer/orders", icon: ShoppingBag },
+  { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "Products", href: "/admin/products", icon: Package },
+  { name: "Registered Batches", href: "/admin/batches", icon: Layers },
+  { name: "Orders", href: "/admin/orders", icon: ShoppingBag },
   {
     name: "Tamper Simulation",
-    href: "/manufacturer/tamper",
+    href: "/admin/tamper",
     icon: ShieldAlert,
     ownerOnly: true,
   },
-  { name: "Blockchain Logs", href: "/manufacturer/blockchain-logs", icon: Blocks },
+  { name: "Blockchain Logs", href: "/admin/blockchain-logs", icon: Blocks },
   {
     name: "Users",
-    href: "/manufacturer/users",
+    href: "/admin/users",
     icon: Users,
     ownerOnly: true,
   },
-  { name: "Settings", href: "/manufacturer/settings", icon: Settings },
+  { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 export default function AdminSidebar() {
@@ -151,7 +151,7 @@ export default function AdminSidebar() {
             .map(({ name, href, icon: Icon }) => {
             const active =
               pathname === href ||
-              (href !== "/manufacturer" && pathname.startsWith(`${href}/`));
+              (href !== "/admin" && pathname.startsWith(`${href}/`));
             return (
               <Link
                 key={href}

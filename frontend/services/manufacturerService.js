@@ -1,5 +1,6 @@
+
 import { apiRequest } from "./api";
 
-export function getManufacturerDashboard(token) {
+export function getDashboard(token) {
   return apiRequest("/api/manufacturer/dashboard/", { token });
 }
