@@ -14,21 +14,6 @@ const nextConfig = {
       },
     },
   },
-
-  async redirects() {
-    return [
-      {
-        source: "/admin",
-        destination: "/manufacturer",
-        permanent: false,
-      },
-      {
-        source: "/admin/:path*",
-        destination: "/manufacturer/:path*",
-        permanent: false,
-      },
-    ];
-  },
 };
 
 module.exports = nextConfig;

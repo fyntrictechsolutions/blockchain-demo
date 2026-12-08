@@ -4,34 +4,73 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import useAuth from "../services/useAuth";
+import { normalizeRole } from "../services/authService";
 
 export default function RoleRouteGuard({
-  allowedRoles,
+  allowedRoles = [],
   requireOwner = false,
   children,
 }) {
-  const { ready, isAuthenticated, role, user } = useAuth();
+  const {
+    ready,
+    isAuthenticated,
+    role,
+    user,
+  } = useAuth();
+
   const router = useRouter();
 
+  const normalizedRole = normalizeRole(role);
+
+  const normalizedAllowedRoles = allowedRoles.map((item) =>
+    normalizeRole(item)
+  );
+
   const authorized =
+    ready &&
     isAuthenticated &&
-    allowedRoles.includes(role) &&
+    normalizedAllowedRoles.includes(normalizedRole) &&
     (!requireOwner || user?.is_owner === true);
 
   useEffect(() => {
     if (!ready) return;
 
+    // User is not logged in
     if (!isAuthenticated) {
       router.replace("/login");
       return;
     }
 
-    if (!authorized) {
-      router.replace(
-        role === "manufacturer" ? "/manufacturer" : "/buyer",
-      );
+    // Manufacturer cannot access buyer-only routes
+    if (
+      normalizedRole === "manufacturer" &&
+      !normalizedAllowedRoles.includes("manufacturer")
+    ) {
+      router.replace("/admin");
+      return;
     }
-  }, [ready, isAuthenticated, authorized, role, router]);
+
+    // Buyer cannot access manufacturer-only routes
+    if (
+      normalizedRole === "buyer" &&
+      !normalizedAllowedRoles.includes("buyer")
+    ) {
+      router.replace("/buyer");
+      return;
+    }
+
+    // Unknown role or owner permission failure
+    if (!authorized) {
+      router.replace("/login");
+    }
+  }, [
+    ready,
+    isAuthenticated,
+    normalizedRole,
+    normalizedAllowedRoles.join(","),
+    authorized,
+    router,
+  ]);
 
   if (!ready || !authorized) {
     return (

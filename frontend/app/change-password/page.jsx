@@ -111,7 +111,7 @@ function ChangePasswordForm() {
         </button>
         <Link
           className="col-span-full block text-center text-sm font-bold text-blue-800"
-          href={role === "manufacturer" ? "/manufacturer" : "/buyer"}
+          href={role === "manufacturer" ? "/admin" : "/buyer"}
         >
           Back to dashboard
         </Link>

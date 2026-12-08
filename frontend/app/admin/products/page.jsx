@@ -27,11 +27,10 @@ import {
 } from "../../../services/productService";
 
 import { getAccessToken } from "../../../services/authService";
-import { DEMO_MODE } from "../../../services/dataMode";
 
 const emptyProduct = {
   name: "",
-  steelBrand: "",
+  // steelBrand: "",
   availableGrades: [],
   description: "",
   pricePerTonne: "",
@@ -43,7 +42,9 @@ function getLocationSearch() {
 
 function subscribeToLocationSearch(callback) {
   if (typeof window === "undefined") return () => {};
+
   window.addEventListener("popstate", callback);
+
   return () => window.removeEventListener("popstate", callback);
 }
 
@@ -58,6 +59,7 @@ function gradePayload(grade) {
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
   const [batches, setBatches] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [batchLoadError, setBatchLoadError] = useState("");
@@ -89,7 +91,7 @@ export default function AdminProductsPage() {
   const locationSearch = useSyncExternalStore(
     subscribeToLocationSearch,
     getLocationSearch,
-    () => "",
+    () => ""
   );
 
   const openCreateShortcut =
@@ -97,6 +99,7 @@ export default function AdminProductsPage() {
 
   const isFormOpen = showForm ?? openCreateShortcut;
 
+  // LOAD PRODUCTS AND BATCHES
   useEffect(() => {
     let active = true;
 
@@ -133,16 +136,18 @@ export default function AdminProductsPage() {
     };
   }, [dataVersion]);
 
+  // ACTIVE GRADE FILTER OPTIONS
   const gradeOptions = Array.from(
     new Set(
       products.flatMap((product) =>
         product.availableGrades
           .filter((grade) => grade.active)
-          .map((grade) => grade.name),
-      ),
-    ),
+          .map((grade) => grade.name)
+      )
+    )
   ).sort();
 
+  // PRODUCT SEARCH AND FILTER
   const filteredProducts = products.filter((product) => {
     const productGrades = product.availableGrades
       .filter((grade) => grade.active)
@@ -154,13 +159,13 @@ export default function AdminProductsPage() {
       !normalizedSearch ||
       [
         product.name,
-        product.steelBrand,
+        // product.steelBrand,
         product.description,
         ...productGrades,
       ]
         .filter(Boolean)
         .some((value) =>
-          String(value).toLowerCase().includes(normalizedSearch),
+          String(value).toLowerCase().includes(normalizedSearch)
         );
 
     return (
@@ -171,11 +176,12 @@ export default function AdminProductsPage() {
 
   const getBatchCount = (productId) =>
     batches.filter(
-      (batch) => String(batch.productId) === String(productId),
+      (batch) => String(batch.productId) === String(productId)
     ).length;
 
-  const dismissToast = () =>
+  const dismissToast = () => {
     setToast({ message: "", type: "info" });
+  };
 
   const updateField = (event) => {
     setForm((current) => ({
@@ -184,6 +190,7 @@ export default function AdminProductsPage() {
     }));
   };
 
+  // ADD MULTIPLE GRADES
   const addProductGrade = () => {
     const grade = newProductGrade.trim();
 
@@ -195,22 +202,13 @@ export default function AdminProductsPage() {
       return;
     }
 
-    if (!DEMO_MODE && form.availableGrades.length > 0) {
-      setToast({
-        message:
-          "The product API stores one grade per product. Create a separate product for each grade.",
-        type: "error",
-      });
-      return;
-    }
-
     if (
       form.availableGrades.some(
-        (item) => item.toLowerCase() === grade.toLowerCase(),
+        (item) => item.toLowerCase() === grade.toLowerCase()
       )
     ) {
       setToast({
-        message: `${grade} is already in this product's grade list.`,
+        message: `${grade} is already added.`,
         type: "error",
       });
       return;
@@ -225,21 +223,29 @@ export default function AdminProductsPage() {
     dismissToast();
   };
 
+  // CREATE PRODUCT
   const addProduct = async (event) => {
     event.preventDefault();
 
-    if (!form.availableGrades.length) {
+    if (!form.name.trim()) {
       setToast({
-        message: "Add at least one available steel grade.",
+        message: "Enter a product name.",
         type: "error",
       });
       return;
     }
 
-    if (!DEMO_MODE && form.availableGrades.length > 1) {
+    // if (!form.steelBrand.trim()) {
+    //   setToast({
+    //     message: "Enter the steel brand.",
+    //     type: "error",
+    //   });
+    //   return;
+    // }
+
+    if (!form.availableGrades.length) {
       setToast({
-        message:
-          "The product API stores one grade per product. Create a separate product for each grade.",
+        message: "Add at least one available steel grade.",
         type: "error",
       });
       return;
@@ -250,6 +256,14 @@ export default function AdminProductsPage() {
     if (!Number.isFinite(pricePerTonne) || pricePerTonne <= 0) {
       setToast({
         message: "Enter a valid price per tonne greater than zero.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (!form.description.trim()) {
+      setToast({
+        message: "Enter a product description.",
         type: "error",
       });
       return;
@@ -268,11 +282,18 @@ export default function AdminProductsPage() {
       const created = await createProduct(
         {
           product_name: form.name.trim(),
-          product_grade: form.availableGrades[0],
+
+          // MULTIPLE GRADES
+          available_grades: form.availableGrades.map((grade) => ({
+            grade,
+            is_active: true,
+          })),
+
           product_price_per_tonne: pricePerTonne,
           product_description: form.description.trim(),
+          // steel_brand: form.steelBrand.trim(),
         },
-        token,
+        token
       );
 
       setForm(emptyProduct);
@@ -293,7 +314,7 @@ export default function AdminProductsPage() {
           savedId !== undefined &&
           savedId !== null &&
           !catalog.some(
-            (product) => product.id === String(savedId),
+            (product) => product.id === String(savedId)
           )
         ) {
           catalog.unshift(normalizeProduct(savedProduct));
@@ -303,31 +324,12 @@ export default function AdminProductsPage() {
         setLoadError("");
 
         setToast({
-          message: "Product saved to the Product Catalog.",
+          message: "Product with multiple grades saved successfully.",
           type: "success",
         });
       } catch (error) {
-        const savedProduct = created?.product || created;
-
-        if (savedProduct && typeof savedProduct === "object") {
-          try {
-            const normalized = normalizeProduct(savedProduct);
-
-            setProducts((current) => [
-              normalized,
-              ...current.filter(
-                (product) => product.id !== normalized.id,
-              ),
-            ]);
-          } catch {
-            setLoadError(error.message);
-          }
-        } else {
-          setLoadError(error.message);
-        }
-
         setToast({
-          message: `Product was saved, but the catalog could not be refreshed: ${error.message}`,
+          message: `Product saved, but catalog refresh failed: ${error.message}`,
           type: "warning",
         });
       }
@@ -341,13 +343,14 @@ export default function AdminProductsPage() {
     }
   };
 
+  // OPEN PRODUCT EDITOR
   const openEditor = (product, mode) => {
     setEditingProductId(product.id);
     setEditorMode(mode);
 
     setEditForm({
       name: product.name,
-      steelBrand: product.steelBrand,
+      // steelBrand: product.steelBrand,
       description: product.description,
       pricePerTonne: product.pricePerTonne,
     });
@@ -357,14 +360,33 @@ export default function AdminProductsPage() {
     dismissToast();
   };
 
+  // EDIT PRODUCT
   const saveProductChanges = async (event) => {
     event.preventDefault();
 
     const product = products.find(
-      (item) => item.id === editingProductId,
+      (item) => item.id === editingProductId
     );
 
     if (!product || !editForm) return;
+
+    const price = Number(editForm.pricePerTonne);
+
+    // if (!editForm.name.trim() || !editForm.steelBrand.trim()) {
+    //   setToast({
+    //     message: "Product name and brand are required.",
+    //     type: "error",
+    //   });
+    //   return;
+    // }
+
+    if (!Number.isFinite(price) || price <= 0) {
+      setToast({
+        message: "Enter a valid price per tonne.",
+        type: "error",
+      });
+      return;
+    }
 
     setSaving(true);
     dismissToast();
@@ -379,31 +401,24 @@ export default function AdminProductsPage() {
       await updateProduct(
         product.id,
         {
-          name: editForm.name.trim(),
-          steel_brand: editForm.steelBrand.trim(),
-          description: editForm.description.trim(),
-          price_per_tonne: Number(editForm.pricePerTonne),
+          product_name: editForm.name.trim(),
+          // steel_brand: editForm.steelBrand.trim(),
+          product_description: editForm.description.trim(),
+          product_price_per_tonne: price,
         },
-        token,
+        token
       );
 
-      try {
-        setProducts(await getCatalogProducts(token));
-        setLoadError("");
+      setProducts(await getCatalogProducts(token));
+      setLoadError("");
 
-        setEditingProductId("");
-        setEditorMode("");
+      setEditingProductId("");
+      setEditorMode("");
 
-        setToast({
-          message: "Product details updated.",
-          type: "success",
-        });
-      } catch (error) {
-        setToast({
-          message: `Product details were updated, but the catalog could not be refreshed: ${error.message}`,
-          type: "warning",
-        });
-      }
+      setToast({
+        message: "Product details updated.",
+        type: "success",
+      });
     } catch (error) {
       setToast({
         message: error.message,
@@ -414,6 +429,7 @@ export default function AdminProductsPage() {
     }
   };
 
+  // SAVE GRADE CHANGES
   const saveGrades = async (product, grades, successMessage) => {
     setSavingGrades(true);
     dismissToast();
@@ -430,23 +446,16 @@ export default function AdminProductsPage() {
         {
           available_grades: grades.map(gradePayload),
         },
-        token,
+        token
       );
 
-      try {
-        setProducts(await getCatalogProducts(token));
-        setLoadError("");
+      setProducts(await getCatalogProducts(token));
+      setLoadError("");
 
-        setToast({
-          message: successMessage,
-          type: "success",
-        });
-      } catch (error) {
-        setToast({
-          message: `The grade change was saved, but the catalog could not be refreshed: ${error.message}`,
-          type: "warning",
-        });
-      }
+      setToast({
+        message: successMessage,
+        type: "success",
+      });
 
       return true;
     } catch (error) {
@@ -461,6 +470,7 @@ export default function AdminProductsPage() {
     }
   };
 
+  // ADD GRADE TO EXISTING PRODUCT
   const addManagedGrade = (product) => {
     const name = newManagedGrade.trim();
 
@@ -474,11 +484,11 @@ export default function AdminProductsPage() {
 
     if (
       product.availableGrades.some(
-        (grade) => grade.name.toLowerCase() === name.toLowerCase(),
+        (grade) => grade.name.toLowerCase() === name.toLowerCase()
       )
     ) {
       setToast({
-        message: `${name} already exists on this product. Reactivate it if needed.`,
+        message: `${name} already exists. Reactivate it if needed.`,
         type: "error",
       });
       return;
@@ -490,26 +500,28 @@ export default function AdminProductsPage() {
         ...product.availableGrades,
         { id: name, name, active: true },
       ],
-      `${name} added to ${product.name}.`,
+      `${name} added to ${product.name}.`
     ).then((saved) => {
       if (saved) setNewManagedGrade("");
     });
   };
 
+  // ACTIVATE OR DEACTIVATE GRADE
   const setGradeActive = (product, selectedGrade, active) => {
     const grades = product.availableGrades.map((grade) =>
       grade.id === selectedGrade.id
         ? { ...grade, active }
-        : grade,
+        : grade
     );
 
     saveGrades(
       product,
       grades,
-      `${selectedGrade.name} ${active ? "activated" : "deactivated"}.`,
+      `${selectedGrade.name} ${active ? "activated" : "deactivated"}.`
     );
   };
 
+  // ARCHIVE PRODUCT
   const archiveSavedProduct = async (product) => {
     setArchivingId(product.id);
     dismissToast();
@@ -527,25 +539,15 @@ export default function AdminProductsPage() {
         current.map((item) =>
           item.id === product.id
             ? { ...item, archived: true }
-            : item,
-        ),
+            : item
+        )
       );
 
-      try {
-        setProducts(await getCatalogProducts(token));
-        setLoadError("");
+      setToast({
+        message: "Product archived. Existing batch references are unchanged.",
+        type: "success",
+      });
 
-        setToast({
-          message:
-            "Product archived. Existing batch references are unchanged.",
-          type: "success",
-        });
-      } catch (error) {
-        setToast({
-          message: `Product was archived, but the catalog could not be refreshed: ${error.message}`,
-          type: "warning",
-        });
-      }
     } catch (error) {
       setToast({
         message: error.message,
@@ -564,6 +566,8 @@ export default function AdminProductsPage() {
       />
 
       <section className="w-full min-w-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5">
+
+        {/* HEADER */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-gray-900">
@@ -583,28 +587,26 @@ export default function AdminProductsPage() {
             }}
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
           >
-            {showForm ? <X size={17} /> : <Plus size={17} />}
+            {isFormOpen ? <X size={17} /> : <Plus size={17} />}
             {isFormOpen ? "Cancel" : "Add Product"}
           </button>
         </div>
 
         <p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
-          Products are archived, never permanently deleted. Archived
-          products remain listed for existing batch references and are
-          excluded from new batch selection.
+          Products are archived, never permanently deleted.
+          Archived products remain available for existing batch
+          references and cannot be selected for new batches.
         </p>
 
+        {/* ADD PRODUCT FORM */}
         {isFormOpen && (
           <form
             onSubmit={addProduct}
             className="mb-6 grid gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            <label className="text-sm font-medium text-gray-700">
-              Product name{" "}
-              <span className="required-indicator" aria-hidden="true">
-                *
-              </span>
 
+            <label className="text-sm font-medium text-gray-700">
+              Product name *
               <input
                 required
                 name="name"
@@ -615,12 +617,8 @@ export default function AdminProductsPage() {
               />
             </label>
 
-            <label className="text-sm font-medium text-gray-700">
-              Steel Brand{" "}
-              <span className="required-indicator" aria-hidden="true">
-                *
-              </span>
-
+            {/* <label className="text-sm font-medium text-gray-700">
+              Steel Brand *
               <input
                 required
                 name="steelBrand"
@@ -629,14 +627,10 @@ export default function AdminProductsPage() {
                 placeholder="e.g. Kerala Steel"
                 className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
               />
-            </label>
+            </label> */}
 
             <label className="text-sm font-medium text-gray-700">
-              Price per Tonne (₹){" "}
-              <span className="required-indicator" aria-hidden="true">
-                *
-              </span>
-
+              Price per Tonne (₹) *
               <input
                 required
                 min="0.01"
@@ -650,11 +644,9 @@ export default function AdminProductsPage() {
               />
             </label>
 
+            {/* MULTIPLE GRADE INPUT */}
             <div className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
-              Available Grades{" "}
-              <span className="required-indicator" aria-hidden="true">
-                *
-              </span>
+              Available Grades *
 
               <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                 <input
@@ -681,11 +673,11 @@ export default function AdminProductsPage() {
                 </button>
               </div>
 
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {form.availableGrades.map((grade) => (
                   <span
                     key={grade}
-                    className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-800"
+                    className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-2 text-xs text-blue-800"
                   >
                     {grade}
 
@@ -697,7 +689,7 @@ export default function AdminProductsPage() {
                           ...current,
                           availableGrades:
                             current.availableGrades.filter(
-                              (item) => item !== grade,
+                              (item) => item !== grade
                             ),
                         }))
                       }
@@ -710,20 +702,14 @@ export default function AdminProductsPage() {
 
                 {!form.availableGrades.length && (
                   <span className="text-xs text-gray-500">
-                    {DEMO_MODE
-                      ? "Add one or more grades before saving."
-                      : "Add one grade; the catalog API stores one grade per product."}
+                    Add one or more steel grades.
                   </span>
                 )}
               </div>
             </div>
 
             <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
-              Description{" "}
-              <span className="required-indicator" aria-hidden="true">
-                *
-              </span>
-
+              Description *
               <textarea
                 required
                 name="description"
@@ -745,28 +731,23 @@ export default function AdminProductsPage() {
           </form>
         )}
 
+        {/* ERRORS */}
         {loadError && (
-          <p
-            role="alert"
-            className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800"
-          >
+          <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
             Unable to load the saved product catalog: {loadError}
           </p>
         )}
 
         {batchLoadError && (
-          <p
-            role="alert"
-            className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-          >
+          <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
             Product batch counts are unavailable: {batchLoadError}
           </p>
         )}
 
+        {/* SEARCH AND FILTER */}
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_240px]">
           <label className="text-sm font-semibold text-gray-700">
             Search products
-
             <input
               type="search"
               value={search}
@@ -778,7 +759,6 @@ export default function AdminProductsPage() {
 
           <label className="text-sm font-semibold text-gray-700">
             Steel grade
-
             <select
               value={gradeFilter}
               onChange={(event) => setGradeFilter(event.target.value)}
@@ -795,23 +775,17 @@ export default function AdminProductsPage() {
           </label>
         </div>
 
-        {/* Responsive Product Table - No Horizontal Scroll */}
+        {/* PRODUCT TABLE */}
         <div className="w-full min-w-0 overflow-hidden">
           <table className="w-full table-fixed text-left text-xs lg:text-sm">
             <thead className="bg-gray-50 text-gray-600">
               <tr>
                 <th className="w-[8%] p-2 break-words">Product ID</th>
                 <th className="w-[10%] p-2 break-words">Product</th>
-                <th className="w-[9%] p-2 break-words">Steel Brand</th>
-                <th className="w-[12%] p-2 break-words">
-                  Available Grades
-                </th>
-                <th className="w-[13%] p-2 break-words">
-                  Description
-                </th>
-                <th className="w-[10%] p-2 break-words">
-                  Price / Tonne
-                </th>
+                {/* <th className="w-[9%] p-2 break-words">Steel Brand</th> */}
+                <th className="w-[12%] p-2 break-words">Available Grades</th>
+                <th className="w-[13%] p-2 break-words">Description</th>
+                <th className="w-[10%] p-2 break-words">Price / Tonne</th>
                 <th className="w-[5%] p-2 break-words">Batches</th>
                 <th className="w-[8%] p-2 break-words">Status</th>
                 <th className="w-[25%] p-2 break-words">Action</th>
@@ -821,56 +795,36 @@ export default function AdminProductsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td
-                    colSpan="9"
-                    className="p-6 text-center text-gray-500"
-                  >
+                  <td colSpan="9" className="p-6 text-center text-gray-500">
                     Loading saved products...
                   </td>
                 </tr>
               ) : loadError && products.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="9"
-                    className="p-6 text-center text-red-700"
-                  >
+                  <td colSpan="9" className="p-6 text-center text-red-700">
                     The saved product list is unavailable.
-                  </td>
-                </tr>
-              ) : products.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan="9"
-                    className="p-6 text-center text-gray-500"
-                  >
-                    No saved products yet. Add a product to make it
-                    available for batch registration.
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="9"
-                    className="p-6 text-center text-gray-500"
-                  >
-                    No products match the current search and grade
-                    filters.
+                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                    No products match the current search and grade filters.
                   </td>
                 </tr>
               ) : (
                 filteredProducts.map((product) => (
                   <Fragment key={product.id}>
                     <tr className="border-t align-top">
-                      <td className="break-words p-2 font-mono text-[10px] lg:text-xs">
+                      <td className="break-words p-2 font-mono text-[10px]">
                         {product.id}
                       </td>
 
-                      <td className="break-words p-2 font-medium text-gray-900">
+                      <td className="break-words p-2 font-medium">
                         {product.name || "Steel product"}
                       </td>
 
                       <td className="break-words p-2">
-                        {product.steelBrand || "—"}
+                        {/* {product.steelBrand || "—"} */}
                       </td>
 
                       <td className="break-words p-2">
@@ -879,7 +833,7 @@ export default function AdminProductsPage() {
                             product.availableGrades.map((grade) => (
                               <span
                                 key={grade.id}
-                                className={`rounded-full px-2 py-1 text-[10px] lg:text-xs ${
+                                className={`rounded-full px-2 py-1 text-[10px] ${
                                   grade.active
                                     ? "bg-blue-50 text-blue-800"
                                     : "bg-gray-100 text-gray-500 line-through"
@@ -889,9 +843,7 @@ export default function AdminProductsPage() {
                               </span>
                             ))
                           ) : (
-                            <span className="text-gray-500">
-                              No grades
-                            </span>
+                            "No grades"
                           )}
                         </div>
                       </td>
@@ -903,98 +855,93 @@ export default function AdminProductsPage() {
                       <td className="break-words p-2">
                         {product.pricePerTonne === ""
                           ? "—"
-                          : `₹${Number(
-                              product.pricePerTonne,
-                            ).toLocaleString("en-IN")}`}
+                          : `₹${Number(product.pricePerTonne).toLocaleString("en-IN")}`}
                       </td>
 
                       <td className="break-words p-2 font-semibold">
-                        {batchLoadError
-                          ? "—"
-                          : getBatchCount(product.id)}
+                        {batchLoadError ? "—" : getBatchCount(product.id)}
                       </td>
 
                       <td className="break-words p-2">
-                        <span
-                          className={`inline-block rounded-full px-2 py-1 text-[10px] font-semibold lg:text-xs ${
-                            product.archived
-                              ? "bg-gray-100 text-gray-600"
-                              : "bg-green-100 text-green-700"
-                          }`}
-                        >
+                        <span className={`inline-block rounded-full px-2 py-1 text-[10px] font-semibold ${
+                          product.archived
+                            ? "bg-gray-100 text-gray-600"
+                            : "bg-green-100 text-green-700"
+                        }`}>
                           {product.archived ? "Archived" : "Active"}
                         </span>
                       </td>
 
-                     <td className="break-words p-2">
-  <div className="flex flex-wrap items-center gap-2">
-    <Link
-      href={`/manufacturer/batches?productId=${encodeURIComponent(product.id)}#registered-batches`}
-      title="View Batches"
-      aria-label="View Batches"
-      className="rounded-md border border-gray-300 p-2 text-gray-700 hover:bg-gray-100"
-    >
-      <Eye size={15} />
-    </Link>
+                      {/* ACTIONS */}
+                      <td className="break-words p-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/admin/batches?productId=${encodeURIComponent(product.id)}#registered-batches`}
+                            title="View Batches"
+                            aria-label="View Batches"
+                            className="rounded-md border border-gray-300 p-2 text-gray-700 hover:bg-gray-100"
+                          >
+                            <Eye size={15} />
+                          </Link>
 
-    {!product.archived && (
-      <Link
-        href={`/manufacturer/batches?productId=${encodeURIComponent(product.id)}#register-batch`}
-        title="Register New Batch"
-        aria-label="Register New Batch"
-        className="rounded-md bg-blue-600 p-2 text-white hover:bg-blue-700"
-      >
-        <PackagePlus size={15} />
-      </Link>
-    )}
+                          {!product.archived && (
+                            <Link
+                              href={`/admin/batches?productId=${encodeURIComponent(product.id)}#register-batch`}
+                              title="Register New Batch"
+                              aria-label="Register New Batch"
+                              className="rounded-md bg-blue-600 p-2 text-white hover:bg-blue-700"
+                            >
+                              <PackagePlus size={15} />
+                            </Link>
+                          )}
 
-    <button
-      type="button"
-      onClick={() => openEditor(product, "edit")}
-      title="Edit Product"
-      aria-label="Edit Product"
-      className="rounded-md border border-gray-300 p-2 text-gray-700 hover:bg-gray-100"
-    >
-      <Pencil size={15} />
-    </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditor(product, "edit")}
+                            title="Edit Product"
+                            aria-label="Edit Product"
+                            className="rounded-md border border-gray-300 p-2"
+                          >
+                            <Pencil size={15} />
+                          </button>
 
-    <button
-      type="button"
-      onClick={() => openEditor(product, "grades")}
-      title="Manage Grades"
-      aria-label="Manage Grades"
-      className="rounded-md border border-gray-300 p-2 text-gray-700 hover:bg-gray-100"
-    >
-      <Tags size={15} />
-    </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditor(product, "grades")}
+                            title="Manage Grades"
+                            aria-label="Manage Grades"
+                            className="rounded-md border border-gray-300 p-2"
+                          >
+                            <Tags size={15} />
+                          </button>
 
-    {!product.archived && (
-      <button
-        type="button"
-        onClick={() => archiveSavedProduct(product)}
-        disabled={Boolean(archivingId)}
-        title={
-          archivingId === product.id ? "Archiving..." : "Archive Product"
-        }
-        aria-label="Archive Product"
-        className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:opacity-50"
-      >
-        <Archive size={15} />
-      </button>
-    )}
-  </div>
+                          {!product.archived && (
+                            <button
+                              type="button"
+                              onClick={() => archiveSavedProduct(product)}
+                              disabled={Boolean(archivingId)}
+                              title="Archive Product"
+                              aria-label="Archive Product"
+                              className="rounded-md border border-red-200 p-2 text-red-600 disabled:opacity-50"
+                            >
+                              <Archive size={15} />
+                            </button>
+                          )}
+                        </div>
 
-  {product.archived && (
-    <p className="mt-1 text-xs text-gray-500">
-      Unavailable for new batches
-    </p>
-  )}
-</td>
+                        {product.archived && (
+                          <p className="mt-1 text-xs text-gray-500">
+                            Unavailable for new batches
+                          </p>
+                        )}
+                      </td>
                     </tr>
 
+                    {/* INLINE EDITOR */}
                     {editingProductId === product.id && (
                       <tr className="border-t bg-gray-50">
                         <td colSpan="9" className="p-4">
+
                           {editorMode === "edit" && editForm ? (
                             <form
                               onSubmit={saveProductChanges}
@@ -1002,39 +949,19 @@ export default function AdminProductsPage() {
                             >
                               {[
                                 ["name", "Product name"],
-                                ["steelBrand", "Brand name"],
+                                // ["steelBrand", "Brand name"],
                                 ["pricePerTonne", "Price per Tonne (₹)"],
                               ].map(([field, label]) => (
                                 <label
                                   key={field}
                                   className="text-sm font-medium text-gray-700"
                                 >
-                                  {label}
-
-                                  <span
-                                    className="required-indicator"
-                                    aria-hidden="true"
-                                  >
-                                    *
-                                  </span>
-
+                                  {label} *
                                   <input
                                     required
-                                    min={
-                                      field === "pricePerTonne"
-                                        ? "0.01"
-                                        : undefined
-                                    }
-                                    step={
-                                      field === "pricePerTonne"
-                                        ? "0.01"
-                                        : undefined
-                                    }
-                                    type={
-                                      field === "pricePerTonne"
-                                        ? "number"
-                                        : "text"
-                                    }
+                                    min={field === "pricePerTonne" ? "0.01" : undefined}
+                                    step={field === "pricePerTonne" ? "0.01" : undefined}
+                                    type={field === "pricePerTonne" ? "number" : "text"}
                                     value={editForm[field]}
                                     onChange={(event) =>
                                       setEditForm((current) => ({
@@ -1049,7 +976,6 @@ export default function AdminProductsPage() {
 
                               <label className="text-sm font-medium text-gray-700 sm:col-span-2">
                                 Description
-
                                 <textarea
                                   rows="2"
                                   value={editForm.description}
@@ -1069,9 +995,7 @@ export default function AdminProductsPage() {
                                   disabled={saving}
                                   className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                                 >
-                                  {saving
-                                    ? "Saving..."
-                                    : "Save Changes"}
+                                  {saving ? "Saving..." : "Save Changes"}
                                 </button>
 
                                 <button
@@ -1095,39 +1019,28 @@ export default function AdminProductsPage() {
                                     key={grade.id}
                                     className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2"
                                   >
-                                    <span className="text-sm">
-                                      {grade.name}
-                                    </span>
+                                    <span className="text-sm">{grade.name}</span>
 
                                     <span className="text-xs text-gray-500">
-                                      {grade.active
-                                        ? "Active"
-                                        : "Inactive"}
+                                      {grade.active ? "Active" : "Inactive"}
                                     </span>
 
                                     <button
                                       type="button"
                                       disabled={savingGrades}
                                       onClick={() =>
-                                        setGradeActive(
-                                          product,
-                                          grade,
-                                          !grade.active,
-                                        )
+                                        setGradeActive(product, grade, !grade.active)
                                       }
                                       className="text-xs font-semibold text-blue-700 disabled:opacity-50"
                                     >
-                                      {grade.active
-                                        ? "Deactivate"
-                                        : "Activate"}
+                                      {grade.active ? "Deactivate" : "Activate"}
                                     </button>
                                   </div>
                                 ))}
 
                                 {!product.availableGrades.length && (
                                   <p className="text-sm text-gray-500">
-                                    No grades are registered for this
-                                    product.
+                                    No grades are registered.
                                   </p>
                                 )}
                               </div>
@@ -1138,6 +1051,12 @@ export default function AdminProductsPage() {
                                   onChange={(event) =>
                                     setNewManagedGrade(event.target.value)
                                   }
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      addManagedGrade(product);
+                                    }
+                                  }}
                                   placeholder="New grade, e.g. Fe550D"
                                   className="rounded-lg border border-gray-300 bg-white p-3"
                                 />
@@ -1145,14 +1064,10 @@ export default function AdminProductsPage() {
                                 <button
                                   type="button"
                                   disabled={savingGrades}
-                                  onClick={() =>
-                                    addManagedGrade(product)
-                                  }
+                                  onClick={() => addManagedGrade(product)}
                                   className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                                 >
-                                  {savingGrades
-                                    ? "Saving..."
-                                    : "Add Grade"}
+                                  {savingGrades ? "Saving..." : "Add Grade"}
                                 </button>
 
                                 <button
