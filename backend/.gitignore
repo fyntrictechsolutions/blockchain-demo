@@ -20,7 +20,7 @@ htmlcov/
 venv/
 .venv/
 env/
- 
+venv312/
 # --- Django ---
 db.sqlite3
 db.sqlite3-journal

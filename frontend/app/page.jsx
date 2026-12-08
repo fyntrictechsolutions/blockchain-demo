@@ -160,7 +160,7 @@ function PassportPreview({ entry }) {
           </dd>
         </div>
         <div className="rounded-xl bg-slate-50 p-3">
-          <dt className="text-xs text-slate-500">Manufacturer / holder</dt>
+          <dt className="text-xs text-slate-500">Admin / holder</dt>
           <dd className="mt-1 font-semibold">{holder || "Not provided"}</dd>
         </div>
       </dl>

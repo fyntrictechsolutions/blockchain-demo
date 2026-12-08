@@ -77,7 +77,7 @@ export default function AdminSidebar() {
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <span className="truncate text-sm font-bold text-gray-900 sm:text-base">
-            Manufacturer
+            ADMIN
           </span>
         </div>
 
@@ -93,9 +93,9 @@ export default function AdminSidebar() {
               <p className="max-w-24 truncate text-xs font-semibold text-gray-800 sm:max-w-40 sm:text-sm">
                 {name}
               </p>
-              <p className="hidden text-xs capitalize text-gray-500 sm:block">
-                {role.replace(/_/g, " ") || "Account"}
-              </p>
+            <p className="hidden text-xs capitalize text-gray-500 sm:block">
+  {role === "manufacturer" ? "Admin" : role.replace(/_/g, " ") || "Account"}
+</p>
             </div>
           </div>
           <button
@@ -130,14 +130,14 @@ export default function AdminSidebar() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-gray-900">PROOFMESH</h2>
-            <p className="text-[10px] text-gray-500">MANUFACTURER PANEL</p>
+            <p className="text-[10px] text-gray-500">ADMIN PANEL</p>
         
           </div>
         </div>
 
         <div className="px-5 py-3">
           <p className="text-[10px] font-semibold tracking-wider text-gray-400">
-            MANUFACTURER MENU
+            ADMIN MENU
           </p>
         </div>
 

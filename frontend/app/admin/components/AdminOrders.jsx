@@ -336,7 +336,7 @@ export function AdminPageHeader({ title, description }) {
   return (
     <div className="mb-5">
       <p className="text-sm font-semibold text-blue-600">
-        PROOFMESH MART / MANUFACTURER
+        PROOFMESH MART / ADMIN
       </p>
 
       <h1 className="mt-1 text-2xl font-bold text-gray-900">{title}</h1>

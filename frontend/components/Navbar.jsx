@@ -32,7 +32,7 @@ export default function Navbar() {
   const normalizedRole = normalizeRole(role);
 
   const isAdmin =
-    isAuthenticated && normalizedRole === "manufacturer";
+    isAuthenticated && normalizedRole === "admin";
 
   const isBuyer =
     isAuthenticated && normalizedRole === "buyer";

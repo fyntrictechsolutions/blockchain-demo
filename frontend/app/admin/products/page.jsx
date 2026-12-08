@@ -30,7 +30,6 @@ import { getAccessToken } from "../../../services/authService";
 
 const emptyProduct = {
   name: "",
-  // steelBrand: "",
   availableGrades: [],
   description: "",
   pricePerTonne: "",
@@ -159,7 +158,6 @@ export default function AdminProductsPage() {
       !normalizedSearch ||
       [
         product.name,
-        // product.steelBrand,
         product.description,
         ...productGrades,
       ]
@@ -174,6 +172,7 @@ export default function AdminProductsPage() {
     );
   });
 
+  // GET BATCH COUNT
   const getBatchCount = (productId) =>
     batches.filter(
       (batch) => String(batch.productId) === String(productId)
@@ -183,6 +182,7 @@ export default function AdminProductsPage() {
     setToast({ message: "", type: "info" });
   };
 
+  // UPDATE FORM FIELDS
   const updateField = (event) => {
     setForm((current) => ({
       ...current,
@@ -235,14 +235,6 @@ export default function AdminProductsPage() {
       return;
     }
 
-    // if (!form.steelBrand.trim()) {
-    //   setToast({
-    //     message: "Enter the steel brand.",
-    //     type: "error",
-    //   });
-    //   return;
-    // }
-
     if (!form.availableGrades.length) {
       setToast({
         message: "Add at least one available steel grade.",
@@ -282,16 +274,12 @@ export default function AdminProductsPage() {
       const created = await createProduct(
         {
           product_name: form.name.trim(),
-
-          // MULTIPLE GRADES
           available_grades: form.availableGrades.map((grade) => ({
             grade,
             is_active: true,
           })),
-
           product_price_per_tonne: pricePerTonne,
           product_description: form.description.trim(),
-          // steel_brand: form.steelBrand.trim(),
         },
         token
       );
@@ -350,7 +338,6 @@ export default function AdminProductsPage() {
 
     setEditForm({
       name: product.name,
-      // steelBrand: product.steelBrand,
       description: product.description,
       pricePerTonne: product.pricePerTonne,
     });
@@ -372,17 +359,25 @@ export default function AdminProductsPage() {
 
     const price = Number(editForm.pricePerTonne);
 
-    // if (!editForm.name.trim() || !editForm.steelBrand.trim()) {
-    //   setToast({
-    //     message: "Product name and brand are required.",
-    //     type: "error",
-    //   });
-    //   return;
-    // }
+    if (!editForm.name.trim()) {
+      setToast({
+        message: "Enter a product name.",
+        type: "error",
+      });
+      return;
+    }
 
     if (!Number.isFinite(price) || price <= 0) {
       setToast({
         message: "Enter a valid price per tonne.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (!editForm.description.trim()) {
+      setToast({
+        message: "Enter a product description.",
         type: "error",
       });
       return;
@@ -402,7 +397,6 @@ export default function AdminProductsPage() {
         product.id,
         {
           product_name: editForm.name.trim(),
-          // steel_brand: editForm.steelBrand.trim(),
           product_description: editForm.description.trim(),
           product_price_per_tonne: price,
         },
@@ -414,6 +408,7 @@ export default function AdminProductsPage() {
 
       setEditingProductId("");
       setEditorMode("");
+      setEditForm(null);
 
       setToast({
         message: "Product details updated.",
@@ -547,7 +542,6 @@ export default function AdminProductsPage() {
         message: "Product archived. Existing batch references are unchanged.",
         type: "success",
       });
-
     } catch (error) {
       setToast({
         message: error.message,
@@ -604,7 +598,6 @@ export default function AdminProductsPage() {
             onSubmit={addProduct}
             className="mb-6 grid gap-4 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-
             <label className="text-sm font-medium text-gray-700">
               Product name *
               <input
@@ -616,18 +609,6 @@ export default function AdminProductsPage() {
                 className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
               />
             </label>
-
-            {/* <label className="text-sm font-medium text-gray-700">
-              Steel Brand *
-              <input
-                required
-                name="steelBrand"
-                value={form.steelBrand}
-                onChange={updateField}
-                placeholder="e.g. Kerala Steel"
-                className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3"
-              />
-            </label> */}
 
             <label className="text-sm font-medium text-gray-700">
               Price per Tonne (₹) *
@@ -687,10 +668,9 @@ export default function AdminProductsPage() {
                       onClick={() =>
                         setForm((current) => ({
                           ...current,
-                          availableGrades:
-                            current.availableGrades.filter(
-                              (item) => item !== grade
-                            ),
+                          availableGrades: current.availableGrades.filter(
+                            (item) => item !== grade
+                          ),
                         }))
                       }
                       className="font-bold"
@@ -733,13 +713,19 @@ export default function AdminProductsPage() {
 
         {/* ERRORS */}
         {loadError && (
-          <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+          <p
+            role="alert"
+            className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800"
+          >
             Unable to load the saved product catalog: {loadError}
           </p>
         )}
 
         {batchLoadError && (
-          <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <p
+            role="alert"
+            className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+          >
             Product batch counts are unavailable: {batchLoadError}
           </p>
         )}
@@ -752,7 +738,7 @@ export default function AdminProductsPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search product, brand, or grade"
+              placeholder="Search product or grade"
               className="mt-1 w-full rounded-lg border border-gray-300 bg-white p-3 font-normal"
             />
           </label>
@@ -775,65 +761,64 @@ export default function AdminProductsPage() {
           </label>
         </div>
 
-        {/* PRODUCT TABLE */}
-        <div className="w-full min-w-0 overflow-hidden">
-          <table className="w-full table-fixed text-left text-xs lg:text-sm">
-            <thead className="bg-gray-50 text-gray-600">
-              <tr>
-                <th className="w-[8%] p-2 break-words">Product ID</th>
-                <th className="w-[10%] p-2 break-words">Product</th>
-                {/* <th className="w-[9%] p-2 break-words">Steel Brand</th> */}
-                <th className="w-[12%] p-2 break-words">Available Grades</th>
-                <th className="w-[13%] p-2 break-words">Description</th>
-                <th className="w-[10%] p-2 break-words">Price / Tonne</th>
-                <th className="w-[5%] p-2 break-words">Batches</th>
-                <th className="w-[8%] p-2 break-words">Status</th>
-                <th className="w-[25%] p-2 break-words">Action</th>
-              </tr>
+        {/* CORRECTED PRODUCT TABLE */}
+        <div className="w-full min-w-0 overflow-x-auto rounded-lg border border-gray-200">
+          <table className="w-full table-fixed border-collapse text-left">
+            <thead className="bg-gray-50 text-gray-700">
+               <tr>
+        <th className="w-[10%] px-2 py-3">Product ID</th>
+        <th className="w-[15%] px-2 py-3">Product</th>
+        <th className="w-[13%] px-2 py-3">Available Grades</th>
+        <th className="w-[20%] px-2 py-3">Description</th>
+        <th className="w-[8%] px-2 py-3">Price</th>
+        <th className="w-[10%] px-2 py-3">Batches</th>
+        <th className="w-[10%] px-2 py-3">Status</th>
+        <th className="w-[28%] px-2 py-3">Actions</th>
+      </tr>
             </thead>
 
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                  <td colSpan={8} className="p-6 text-center text-gray-500">
                     Loading saved products...
                   </td>
                 </tr>
               ) : loadError && products.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-red-700">
+                  <td colSpan={8} className="p-6 text-center text-red-700">
                     The saved product list is unavailable.
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                  <td colSpan={8} className="p-6 text-center text-gray-500">
                     No products match the current search and grade filters.
                   </td>
                 </tr>
               ) : (
                 filteredProducts.map((product) => (
                   <Fragment key={product.id}>
-                    <tr className="border-t align-top">
-                      <td className="break-words p-2 font-mono text-[10px]">
+                    <tr className="border-t border-gray-200 align-top hover:bg-gray-50">
+
+                      {/* PRODUCT ID */}
+                      <td className="px-3 py-4 font-mono text-xs break-all">
                         {product.id}
                       </td>
 
-                      <td className="break-words p-2 font-medium">
+                      {/* PRODUCT */}
+                      <td className="px-3 py-4 font-semibold text-gray-900 break-words">
                         {product.name || "Steel product"}
                       </td>
 
-                      <td className="break-words p-2">
-                        {/* {product.steelBrand || "—"} */}
-                      </td>
-
-                      <td className="break-words p-2">
-                        <div className="flex flex-wrap gap-1">
+                      {/* AVAILABLE GRADES */}
+                      <td className="px-3 py-4">
+                        <div className="flex flex-wrap gap-1.5">
                           {product.availableGrades.length ? (
                             product.availableGrades.map((grade) => (
                               <span
                                 key={grade.id}
-                                className={`rounded-full px-2 py-1 text-[10px] ${
+                                className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${
                                   grade.active
                                     ? "bg-blue-50 text-blue-800"
                                     : "bg-gray-100 text-gray-500 line-through"
@@ -843,37 +828,47 @@ export default function AdminProductsPage() {
                               </span>
                             ))
                           ) : (
-                            "No grades"
+                            <span className="text-gray-400">
+                              No grades
+                            </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="break-words p-2 text-gray-600">
+                      {/* DESCRIPTION */}
+                      <td className="px-3 py-4 leading-6 text-gray-600 break-words">
                         {product.description || "—"}
                       </td>
 
-                      <td className="break-words p-2">
+                      {/* PRICE */}
+                      <td className="px-3 py-4 font-medium text-gray-800">
                         {product.pricePerTonne === ""
                           ? "—"
                           : `₹${Number(product.pricePerTonne).toLocaleString("en-IN")}`}
                       </td>
 
-                      <td className="break-words p-2 font-semibold">
-                        {batchLoadError ? "—" : getBatchCount(product.id)}
+                      {/* BATCHES */}
+                      <td className="px-3 py-4 text-center font-semibold">
+                        {batchLoadError
+                          ? "—"
+                          : getBatchCount(product.id)}
                       </td>
 
-                      <td className="break-words p-2">
-                        <span className={`inline-block rounded-full px-2 py-1 text-[10px] font-semibold ${
-                          product.archived
-                            ? "bg-gray-100 text-gray-600"
-                            : "bg-green-100 text-green-700"
-                        }`}>
+                      {/* STATUS */}
+                      <td className="px-3 py-4">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            product.archived
+                              ? "bg-gray-100 text-gray-600"
+                              : "bg-green-100 text-green-700"
+                          }`}
+                        >
                           {product.archived ? "Archived" : "Active"}
                         </span>
                       </td>
 
                       {/* ACTIONS */}
-                      <td className="break-words p-2">
+                      <td className="px-3 py-4">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/admin/batches?productId=${encodeURIComponent(product.id)}#registered-batches`}
@@ -900,7 +895,7 @@ export default function AdminProductsPage() {
                             onClick={() => openEditor(product, "edit")}
                             title="Edit Product"
                             aria-label="Edit Product"
-                            className="rounded-md border border-gray-300 p-2"
+                            className="rounded-md border border-gray-300 p-2 hover:bg-gray-100"
                           >
                             <Pencil size={15} />
                           </button>
@@ -910,7 +905,7 @@ export default function AdminProductsPage() {
                             onClick={() => openEditor(product, "grades")}
                             title="Manage Grades"
                             aria-label="Manage Grades"
-                            className="rounded-md border border-gray-300 p-2"
+                            className="rounded-md border border-gray-300 p-2 hover:bg-gray-100"
                           >
                             <Tags size={15} />
                           </button>
@@ -922,7 +917,7 @@ export default function AdminProductsPage() {
                               disabled={Boolean(archivingId)}
                               title="Archive Product"
                               aria-label="Archive Product"
-                              className="rounded-md border border-red-200 p-2 text-red-600 disabled:opacity-50"
+                              className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:opacity-50"
                             >
                               <Archive size={15} />
                             </button>
@@ -930,7 +925,7 @@ export default function AdminProductsPage() {
                         </div>
 
                         {product.archived && (
-                          <p className="mt-1 text-xs text-gray-500">
+                          <p className="mt-2 text-xs text-gray-500">
                             Unavailable for new batches
                           </p>
                         )}
@@ -940,8 +935,7 @@ export default function AdminProductsPage() {
                     {/* INLINE EDITOR */}
                     {editingProductId === product.id && (
                       <tr className="border-t bg-gray-50">
-                        <td colSpan="9" className="p-4">
-
+                        <td colSpan={8} className="p-4">
                           {editorMode === "edit" && editForm ? (
                             <form
                               onSubmit={saveProductChanges}
@@ -949,7 +943,6 @@ export default function AdminProductsPage() {
                             >
                               {[
                                 ["name", "Product name"],
-                                // ["steelBrand", "Brand name"],
                                 ["pricePerTonne", "Price per Tonne (₹)"],
                               ].map(([field, label]) => (
                                 <label
@@ -959,9 +952,21 @@ export default function AdminProductsPage() {
                                   {label} *
                                   <input
                                     required
-                                    min={field === "pricePerTonne" ? "0.01" : undefined}
-                                    step={field === "pricePerTonne" ? "0.01" : undefined}
-                                    type={field === "pricePerTonne" ? "number" : "text"}
+                                    min={
+                                      field === "pricePerTonne"
+                                        ? "0.01"
+                                        : undefined
+                                    }
+                                    step={
+                                      field === "pricePerTonne"
+                                        ? "0.01"
+                                        : undefined
+                                    }
+                                    type={
+                                      field === "pricePerTonne"
+                                        ? "number"
+                                        : "text"
+                                    }
                                     value={editForm[field]}
                                     onChange={(event) =>
                                       setEditForm((current) => ({
@@ -1000,7 +1005,11 @@ export default function AdminProductsPage() {
 
                                 <button
                                   type="button"
-                                  onClick={() => setEditingProductId("")}
+                                  onClick={() => {
+                                    setEditingProductId("");
+                                    setEditorMode("");
+                                    setEditForm(null);
+                                  }}
                                   className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
                                 >
                                   Cancel
@@ -1019,7 +1028,9 @@ export default function AdminProductsPage() {
                                     key={grade.id}
                                     className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2"
                                   >
-                                    <span className="text-sm">{grade.name}</span>
+                                    <span className="text-sm">
+                                      {grade.name}
+                                    </span>
 
                                     <span className="text-xs text-gray-500">
                                       {grade.active ? "Active" : "Inactive"}
@@ -1029,11 +1040,17 @@ export default function AdminProductsPage() {
                                       type="button"
                                       disabled={savingGrades}
                                       onClick={() =>
-                                        setGradeActive(product, grade, !grade.active)
+                                        setGradeActive(
+                                          product,
+                                          grade,
+                                          !grade.active
+                                        )
                                       }
                                       className="text-xs font-semibold text-blue-700 disabled:opacity-50"
                                     >
-                                      {grade.active ? "Deactivate" : "Activate"}
+                                      {grade.active
+                                        ? "Deactivate"
+                                        : "Activate"}
                                     </button>
                                   </div>
                                 ))}
@@ -1072,7 +1089,10 @@ export default function AdminProductsPage() {
 
                                 <button
                                   type="button"
-                                  onClick={() => setEditingProductId("")}
+                                  onClick={() => {
+                                    setEditingProductId("");
+                                    setEditorMode("");
+                                  }}
                                   className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
                                 >
                                   Close
