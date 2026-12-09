@@ -239,6 +239,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
 class BatchSerializer(serializers.ModelSerializer):
     batch_grade = serializers.CharField()
+    certificate_hash = serializers.SerializerMethodField()
 
     class Meta:
         model = Batch
@@ -287,3 +288,9 @@ class BatchSerializer(serializers.ModelSerializer):
             if instance.batch_grade else None
         )
         return data
+
+    def get_certificate_hash(self, batch):
+        document = batch.documents.first()
+        if document is None or not document.document_sha256:
+            return None
+        return with_0x(document.document_sha256)
