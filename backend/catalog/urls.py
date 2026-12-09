@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ProductViewSet, BatchViewSet, TamperCertificateView
+from .views import ProductViewSet, BatchViewSet, TamperCertificateView,AdminDashboardView
 
 # 1. Create a router object
 router = DefaultRouter()
@@ -24,4 +24,5 @@ urlpatterns = [
     path('batches/<str:batch_code>/tamper-test-certificate/', TamperCertificateView.as_view(), name='tamper-certificate-frontend'),
 
     path('', include(router.urls)),
+    path('manufacturer/dashboard', AdminDashboardView.as_view(),name='admin-dashboard'),
 ]

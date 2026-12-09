@@ -1,6 +1,6 @@
 import hashlib
 import os
-
+from orders.models import Order
 from django.core.files.base import ContentFile
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, status
@@ -199,3 +199,13 @@ class TamperCertificateView(APIView):
             'blockchain_hash_unchanged': True,
             'file_url': request.build_absolute_uri(document.document_file.url),
         })
+
+class AdminDashboardView(APIView):
+  permission_classes=[IsAdmin]
+  def get(self, request):                                      
+        return Response({                                       
+            'total_products': Product.objects.count(),            
+            'registered_batches': Batch.objects.count(),         
+            'orders': Order.objects.count(),                    
+            'blockchain_transactions': ChainTx.objects.count(),   
+        })     
