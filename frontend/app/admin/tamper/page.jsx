@@ -177,7 +177,7 @@ function TamperSimulationContent() {
 
 export default function ManufacturerTamperPage() {
   return (
-    <RoleRouteGuard allowedRoles={["manufacturer"]} requireOwner>
+    <RoleRouteGuard allowedRoles={["admin"]} requireOwner>
       <TamperSimulationContent />
     </RoleRouteGuard>
   );

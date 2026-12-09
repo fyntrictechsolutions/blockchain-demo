@@ -25,7 +25,7 @@ export function normalizeRole(role) {
   if (
     ["admin", "administrator", "manufacturer"].includes(normalized)
   ) {
-    return "manufacturer";
+    return "admin";
   }
 
   if (normalized === "buyer") {
@@ -185,7 +185,7 @@ export function saveAuthSession(data) {
       data.user_type
   );
 
-  if (!["buyer", "manufacturer"].includes(role)) {
+  if (!["buyer", "admin"].includes(role)) {
     throw new Error(
       "The login response must include an ADMIN or BUYER account role."
     );
@@ -239,7 +239,7 @@ export function registerUser(details) {
 
   const backendRole = {
     buyer: "BUYER",
-    manufacturer: "ADMIN",
+    admin: "ADMIN",
   }[frontendRole];
 
   return DEMO_MODE

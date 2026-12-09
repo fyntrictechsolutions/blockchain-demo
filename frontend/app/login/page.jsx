@@ -31,7 +31,7 @@ export default function LoginPage() {
   function redirectByRole(user) {
     const role = normalizeRole(user?.role);
 
-    if (role === "manufacturer") {
+    if (role === "admin") {
       router.replace("/admin");
       return;
     }

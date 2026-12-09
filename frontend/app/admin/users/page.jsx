@@ -134,7 +134,7 @@ function UserDirectoryContent() {
 
 export default function ManufacturerUsersPage() {
   return (
-    <RoleRouteGuard allowedRoles={["manufacturer"]} requireOwner>
+    <RoleRouteGuard allowedRoles={["admin"]} requireOwner>
       <UserDirectoryContent />
     </RoleRouteGuard>
   );

@@ -317,7 +317,7 @@ export default function ProductDetailsPage() {
             >
               Add selected batch to cart
             </button>
-          ) : role === "manufacturer" ? (
+          ) : role === "admin" ? (
             <Link
               href="/admin/products"
               className="btn-primary mt-5 inline-flex"

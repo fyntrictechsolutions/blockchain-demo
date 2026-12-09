@@ -174,7 +174,7 @@ function normalizeRole(role) {
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
   return normalized === "administrator" || normalized === "admin"
-    ? "manufacturer"
+    ? "admin"
     : normalized;
 }
 
@@ -208,7 +208,7 @@ function getIdentity() {
 function assertCanManageProduct(product) {
   const identity = getIdentity();
   if (
-    identity.role !== "manufacturer" ||
+    identity.role !== "admin" ||
     !identity.id ||
     product.ownerId !== identity.id
   ) {
@@ -280,7 +280,7 @@ function findBatch(store, id) {
 function filterProductsForOwner(products, ownerScoped) {
   if (!ownerScoped) return products;
   const identity = getIdentity();
-  if (identity.role === "manufacturer" && identity.id) {
+  if (identity.role === "admin" && identity.id) {
     return products.filter((product) => product.ownerId === identity.id);
   }
   return [];
@@ -407,8 +407,8 @@ export function createDemoProduct(payload) {
   if (!Number.isFinite(product.pricePerTonne) || product.pricePerTonne < 0) {
     throw new Error("Product price must be a non-negative number.");
   }
-  if (identity.role !== "manufacturer" || !identity.id) {
-    throw new Error("Only signed-in Manufacturer accounts can create products.");
+  if (identity.role !== "admin" || !identity.id) {
+    throw new Error("Only signed-in admin accounts can create products.");
   }
 
   return updateStore((store) => {
@@ -572,7 +572,7 @@ export function getDemoBatches({ ownerScoped = true, includeArchived = true } = 
   let batches = store.batches;
   if (ownerScoped) {
     const identity = getIdentity();
-    if (identity.role === "manufacturer" && identity.id) {
+    if (identity.role === "admin" && identity.id) {
       const productIds = new Set(
         store.products
           .filter((product) => product.ownerId === identity.id)
@@ -839,7 +839,7 @@ function getPublicUser(user) {
 
 export function getDemoUsers() {
   const identity = getIdentity();
-  if (identity.role !== "manufacturer") return [];
+  if (identity.role !== "admin") return [];
   readStore();
   return readDemoAccountsStorage().map(getPublicUser);
 }
@@ -926,8 +926,8 @@ async function createDemoAccount(details, role) {
   if (password.length < 8) {
     throw new Error("Password must contain at least 8 characters.");
   }
-  if (!["buyer", "manufacturer"].includes(role)) {
-    throw new Error("Choose either the Manufacturer or Buyer role.");
+  if (!["buyer", "admin"].includes(role)) {
+    throw new Error("Choose either the admin or Buyer role.");
   }
   const companyName = String(details.company_name || "").trim();
   const accounts = readDemoAccountsStorage();
@@ -950,7 +950,7 @@ async function createDemoAccount(details, role) {
     name: username,
     email,
     role,
-    company_name: role === "manufacturer" ? companyName : "",
+    company_name: role === "admin" ? companyName : "",
     account_status: "active",
     passwordSalt,
     passwordHash,
@@ -966,8 +966,8 @@ async function createDemoAccount(details, role) {
 
 export async function registerDemoUser(details) {
   const requestedRole = normalizeRole(details.role);
-  if (!["buyer", "manufacturer"].includes(requestedRole)) {
-    throw new Error("Choose either the Manufacturer or Buyer role.");
+  if (!["buyer", "admin"].includes(requestedRole)) {
+    throw new Error("Choose either the Admin or Buyer role.");
   }
   return createDemoAccount(details, requestedRole);
 }
@@ -1088,8 +1088,8 @@ export async function changeDemoPassword(details) {
   }
 
   const identity = getIdentity();
-  if (!identity.id || !["manufacturer", "buyer"].includes(identity.role)) {
-    throw new Error("Sign in with a Manufacturer or Buyer account to change your password.");
+  if (!identity.id || !["admin", "buyer"].includes(identity.role)) {
+    throw new Error("Sign in with an Admin or Buyer account to change your password.");
   }
   readStore();
   const accounts = readDemoAccountsStorage();
@@ -1191,7 +1191,7 @@ export function createDemoOrder(items, deliveryAddress = {}) {
 export function getDemoOrders() {
   const store = readStore();
   const identity = getIdentity();
-  if (identity.role === "manufacturer") {
+  if (identity.role === "admin") {
     const productIds = new Set(
       store.products
         .filter((product) => product.ownerId === identity.id)
@@ -1217,7 +1217,7 @@ export function updateDemoOrder(id, changes) {
         .map((product) => product.id),
     );
     const isManufacturerOrder =
-      identity.role === "manufacturer" &&
+      identity.role === "admin" &&
       order.items.some((item) => productIds.has(item.productId));
     if (!isManufacturerOrder && !(identity.role === "buyer" && order.buyerId === identity.id)) {
       throw new Error("You do not have permission to update this demo order.");
@@ -1238,7 +1238,7 @@ export function updateDemoOrder(id, changes) {
 
 export function deliverDemoOrder(id) {
   const identity = getIdentity();
-  if (identity.role !== "manufacturer" || !identity.id) {
+  if (identity.role !== "admin" || !identity.id) {
     throw new Error("Only a Manufacturer account can mark an order delivered.");
   }
   return updateStore((store) => {
@@ -1276,7 +1276,7 @@ export function deleteDemoOrder(id) {
         .map((product) => product.id),
     );
     const isManufacturerOrder =
-      identity.role === "manufacturer" &&
+      identity.role === "admin" &&
       order.items.some((item) => productIds.has(item.productId));
     if (!isManufacturerOrder && !(identity.role === "buyer" && order.buyerId === identity.id)) {
       throw new Error("You do not have permission to remove this demo order.");
@@ -1289,14 +1289,14 @@ export function deleteDemoOrder(id) {
 
 export function getDemoActivity() {
   const identity = getIdentity();
-  if (identity.role !== "manufacturer") return [];
+  if (identity.role !== "admin") return [];
   return readStore().activity.map((item) => ({ ...item }));
 }
 
 export function getDemoDashboardStats() {
   const identity = getIdentity();
-  if (identity.role !== "manufacturer" || !identity.id) {
-    throw new Error("Manufacturer access is required to load dashboard statistics.");
+  if (identity.role !== "admin" || !identity.id) {
+    throw new Error("Admin access is required to load dashboard statistics.");
   }
   const store = readStore();
   const ownedProducts = store.products.filter(

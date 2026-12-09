@@ -111,7 +111,7 @@ function ChangePasswordForm() {
         </button>
         <Link
           className="col-span-full block text-center text-sm font-bold text-blue-800"
-          href={role === "manufacturer" ? "/admin" : "/buyer"}
+          href={role === "admin" ? "/admin" : "/buyer"}
         >
           Back to dashboard
         </Link>
@@ -122,7 +122,7 @@ function ChangePasswordForm() {
 
 export default function ChangePasswordPage() {
   return (
-    <RoleRouteGuard allowedRoles={["manufacturer", "buyer"]}>
+    <RoleRouteGuard allowedRoles={["admin", "buyer"]}>
       <ChangePasswordForm />
     </RoleRouteGuard>
   );

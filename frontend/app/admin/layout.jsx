@@ -5,7 +5,7 @@ import RoleRouteGuard from "../../components/RoleRouteGuard";
 
 export default function AdminLayout({ children }) {
   return (
-    <RoleRouteGuard allowedRoles={["manufacturer"]}>
+    <RoleRouteGuard allowedRoles={["admin"]}>
       <AdminOrdersProvider>
         <AdminSidebar />
 

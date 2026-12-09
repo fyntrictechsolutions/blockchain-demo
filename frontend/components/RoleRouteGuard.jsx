@@ -41,16 +41,16 @@ export default function RoleRouteGuard({
       return;
     }
 
-    // Manufacturer cannot access buyer-only routes
+    // Admin cannot access buyer-only routes
     if (
-      normalizedRole === "manufacturer" &&
-      !normalizedAllowedRoles.includes("manufacturer")
+      normalizedRole === "admin" &&
+      !normalizedAllowedRoles.includes("admin")
     ) {
       router.replace("/admin");
       return;
     }
 
-    // Buyer cannot access manufacturer-only routes
+    // Buyer cannot access admin-only routes
     if (
       normalizedRole === "buyer" &&
       !normalizedAllowedRoles.includes("buyer")
