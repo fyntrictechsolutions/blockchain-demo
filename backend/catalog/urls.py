@@ -24,5 +24,6 @@ urlpatterns = [
     path('batches/<str:batch_code>/tamper-test-certificate/', TamperCertificateView.as_view(), name='tamper-certificate-frontend'),
 
     path('', include(router.urls)),
-    path('manufacturer/dashboard', AdminDashboardView.as_view(),name='admin-dashboard'),
+    path('manufacturer/dashboard/', AdminDashboardView.as_view(),name='admin-dashboard'),
+
 ]
