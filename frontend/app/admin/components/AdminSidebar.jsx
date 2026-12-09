@@ -29,7 +29,7 @@ const menuItems = [
     name: "Tamper Simulation",
     href: "/admin/tamper",
     icon: ShieldAlert,
-    ownerOnly: true,
+    // ownerOnly: true,
   },
   { name: "Blockchain Logs", href: "/admin/blockchain-logs", icon: Blocks },
   {

@@ -174,12 +174,12 @@ export function normalizeProduct(product) {
       product.product_name ||
       "",
 
-    steelBrand:
-      product.steelBrand ||
-      product.steel_brand ||
-      product.product_company_name ||
-      product.brand ||
-      "",
+    // steelBrand:
+    //   product.steelBrand ||
+    //   product.steel_brand ||
+    //   product.product_company_name ||
+    //   product.brand ||
+    //   "",
 
     steelGrade: legacyGrade,
     grade: legacyGrade,
@@ -236,6 +236,12 @@ export function normalizeBatch(batch) {
     relatedProduct?.id ??
     relatedProduct?._id ??
     batch?.product;
+
+    const certificateHash =
+  batch.certificate_hash ||
+  batch.document_hash ||
+  batch.certificateHash ||
+  "—";
 
   if (!batchCode) {
     throw new Error("The batches API returned a batch without a batch ID.");
@@ -296,6 +302,20 @@ export function normalizeBatch(batch) {
     manufacturing_date:
       batch?.manufacturing_date ??
       batch?.batch_manufacturing_date,
+
+      certificate_hash:
+  batch?.certificate_hash ??
+  batch?.document_hash ??
+  batch?.certificateHash ??
+  batch?.document_sha256 ??
+  "",
+
+certificateHash:
+  batch?.certificate_hash ??
+  batch?.document_hash ??
+  batch?.certificateHash ??
+  batch?.document_sha256 ??
+  "",
 
     blockchain_status:
       batch?.blockchain_status ??

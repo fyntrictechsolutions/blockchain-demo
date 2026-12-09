@@ -70,7 +70,12 @@ function normalizeOrder(order) {
       custodyTransfer?.tx_hash ||
       "",
     status: String(order.status || order.order_status || "unknown").toLowerCase(),
-    canDeliver: order.can_deliver === true,
+canDeliver:
+  typeof order.can_deliver === "boolean"
+    ? order.can_deliver
+    : ["placed", "paid", "ready_for_delivery"].includes(
+        String(order.status || order.order_status || "").toLowerCase(),
+      ),
   };
 }
 

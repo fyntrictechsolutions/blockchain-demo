@@ -22,8 +22,14 @@ class OrderItemCreateSerializer(serializers.Serializer):
 
 
 class OrderItemReadSerializer(serializers.ModelSerializer):
+
     batch_code = serializers.CharField(
         source='order_item_batch.batch_code',
+        read_only=True
+    )
+
+    product_name = serializers.CharField(
+        source='order_item_batch.batch_product.product_name',
         read_only=True
     )
 
@@ -33,6 +39,7 @@ class OrderItemReadSerializer(serializers.ModelSerializer):
             'order_item_id',
             'order_item_batch',
             'batch_code',
+            'product_name',
             'order_item_quantity'
         ]
 

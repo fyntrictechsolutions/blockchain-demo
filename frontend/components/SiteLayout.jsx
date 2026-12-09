@@ -20,7 +20,7 @@ export default function SiteLayout({ children }) {
     pathname === "/buyer" ||
     (isAuthenticated &&
       role === "buyer" &&
-      ["/shop", "/orders", "/cart", "/passport", "/scan-qr"].some(
+      ["/shop", "/orders", "/cart", "/profile", "/passport", "/scan-qr"].some(
         (route) => pathname === route || pathname.startsWith(`${route}/`),
       )
     );

@@ -219,7 +219,7 @@ export default function Navbar() {
 
                 <Link
                   href="/register"
-                  className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800"
+                  className="rounded-lg bg-blue-200 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800"
                 >
                   Register
                 </Link>

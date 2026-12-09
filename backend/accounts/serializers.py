@@ -24,16 +24,14 @@ def clean_phone(value):
 
 
 def user_payload(user):
-    # What the frontend needs after any kind of login
     return {
         'id': user.id,
         'username': user.username,
         'email': user.email,
         'role': user.role,
-        # Company name is shown only for buyers
         'company_name': (
             user.company.company_name
-            if user.role == User.Role.BUYER and user.company
+            if user.company
             else None
         ),
     }
@@ -80,11 +78,23 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    company_name = serializers.CharField(
+        source='company.company_name',
+        read_only=True,
+        allow_null=True
+    )
+
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'role', 'company']
+        fields = [
+            'id',
+            'username',
+            'email',
+            'role',
+            'company',
+            'company_name',
+        ]
         read_only_fields = fields
-
 
 class EmailOrUsernameTokenSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):

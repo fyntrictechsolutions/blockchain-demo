@@ -48,12 +48,12 @@ function BuyerProfileContent() {
               <dd className="mt-1 font-semibold">{value || "—"}</dd>
             </div>
           ))}
-          <Link
-            href="/change-password"
-            className="text-sm font-bold text-blue-800 underline"
-          >
-            Change password
-          </Link>
+        <Link
+  href="/change-password"
+  className="inline-flex w-fit items-center justify-center rounded-lg bg-blue-200 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+>
+  Change password
+</Link>
         </dl>
       ) : null}
     </section>

@@ -1,8 +1,10 @@
+
 from django.db import transaction
 from rest_framework import serializers
 
 from .models import Product, ProductGrade, Batch
 from chain.models import ChainTx
+
 
 ETHERSCAN_TX_URL = "https://sepolia.etherscan.io/tx/"
 
@@ -240,6 +242,11 @@ class ProductSerializer(serializers.ModelSerializer):
 class BatchSerializer(serializers.ModelSerializer):
     batch_grade = serializers.CharField()
     certificate_hash = serializers.SerializerMethodField()
+    tx_hash = serializers.SerializerMethodField()
+    tx_status = serializers.SerializerMethodField()
+    blockchain_status = serializers.SerializerMethodField()
+    etherscan_url = serializers.SerializerMethodField()
+    on_chain_verified = serializers.SerializerMethodField()
 
     class Meta:
         model = Batch
@@ -248,10 +255,51 @@ class BatchSerializer(serializers.ModelSerializer):
             "batch_current_holder": {"required": False},
         }
 
+    def get_register_transaction(self, obj):
+        return obj.chain_transactions.filter(
+            chain_tx_kind=ChainTx.TransactionType.REGISTER_BATCH
+        ).order_by("-chain_tx_created_at").first()
+
+    def get_certificate_hash(self, obj):
+        document = obj.documents.order_by(
+            "-document_uploaded_at"
+        ).first()
+
+        if not document or not document.document_sha256:
+            return None
+
+        return with_0x(document.document_sha256)
+
+    def get_tx_hash(self, obj):
+        tx = self.get_register_transaction(obj)
+        return tx.chain_tx_hash if tx else None
+
+    def get_tx_status(self, obj):
+        tx = self.get_register_transaction(obj)
+        return tx.chain_tx_status if tx else None
+
+    def get_blockchain_status(self, obj):
+        return self.get_tx_status(obj)
+
+    def get_etherscan_url(self, obj):
+        tx_hash = self.get_tx_hash(obj)
+
+        if not tx_hash:
+            return None
+
+        return ETHERSCAN_TX_URL + tx_hash
+
+    def get_on_chain_verified(self, obj):
+        return (
+            self.get_tx_status(obj)
+            == ChainTx.TransactionStatus.CONFIRMED
+        )
+
     def validate(self, attrs):
         product = attrs.get("batch_product") or (
             self.instance.batch_product if self.instance else None
         )
+
         grade = attrs.get("batch_grade") or (
             self.instance.batch_grade if self.instance else None
         )
@@ -283,14 +331,10 @@ class BatchSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
+
         data["batch_grade"] = (
             instance.batch_grade.grade_name
             if instance.batch_grade else None
         )
-        return data
 
-    def get_certificate_hash(self, batch):
-        document = batch.documents.first()
-        if document is None or not document.document_sha256:
-            return None
-        return with_0x(document.document_sha256)
+        return data

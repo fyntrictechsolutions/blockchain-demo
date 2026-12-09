@@ -30,7 +30,7 @@ export default function RoleRouteGuard({
     ready &&
     isAuthenticated &&
     normalizedAllowedRoles.includes(normalizedRole) &&
-    (!requireOwner || user?.is_owner === true);
+(!requireOwner || user?.is_superuser === true);
 
   useEffect(() => {
     if (!ready) return;

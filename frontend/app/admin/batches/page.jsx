@@ -56,14 +56,14 @@ function getBatchProduct(batch, products) {
       relatedProduct?.name ||
       product?.name ||
       "Steel product",
-    brand:
-      batch.product_brand ||
-      batch.steel_brand ||
-      relatedProduct?.steelBrand ||
-      relatedProduct?.steel_brand ||
-      relatedProduct?.brand ||
-      product?.steelBrand ||
-      "—",
+     // brand:
+    //   batch.product_brand ||
+    //   batch.steel_brand ||
+    //   relatedProduct?.steelBrand ||
+    //   relatedProduct?.steel_brand ||
+    //   relatedProduct?.brand ||
+    //   product?.steelBrand ||
+    //   "—",
     grade:
       batch.product_grade ||
       batch.steelGrade ||
@@ -428,8 +428,8 @@ export default function AdminBatchesPage() {
                 <option value="">Choose a saved product</option>
                 {activeProducts.map((product) => (
                   <option key={product.id} value={product.id}>
-                    {product.name || "Steel product"} –{" "}
-                    {product.steelBrand || "Brand not provided"}
+                    {product.name || "Steel product"} {" "}
+                    {/* {product.steelBrand || "Brand not provided"} */}
                   </option>
                 ))}
               </select>
@@ -437,10 +437,10 @@ export default function AdminBatchesPage() {
 
             {selectedProduct && (
               <>
-                <label className="text-sm font-medium text-gray-700">
+                {/* <label className="text-sm font-medium text-gray-700">
                   Steel Brand
                   <input readOnly value={selectedProduct.steelBrand} className="mt-1 w-full rounded-lg border border-gray-300 bg-gray-50 p-3 text-gray-600" />
-                </label>
+                </label> */}
                 <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3">
                   Steel Grade <span className="required-indicator" aria-hidden="true">*</span>
                   <select
@@ -642,7 +642,7 @@ export default function AdminBatchesPage() {
               <tr>
                 <th className="p-3">Batch ID</th>
                 <th className="p-3">Product</th>
-                <th className="p-3">Steel Brand</th>
+                {/* <th className="p-3">Steel Brand</th> */}
                 <th className="p-3">Grade</th>
                 <th className="p-3">Manufacturing Date</th>
                 <th className="p-3">Original Quantity</th>
@@ -699,7 +699,7 @@ export default function AdminBatchesPage() {
                     <tr key={batch.id} className="border-t align-top">
                       <td className="p-3 font-medium">{code}</td>
                       <td className="p-3">{product.name}</td>
-                      <td className="p-3">{product.brand}</td>
+                      {/* <td className="p-3">{product.brand}</td> */}
                       <td className="p-3">{product.grade}</td>
                       <td className="p-3">
                         {batch.manufacturing_date ||

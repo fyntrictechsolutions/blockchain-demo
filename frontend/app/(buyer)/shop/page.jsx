@@ -14,21 +14,25 @@ import {
 import { verifyPassportCertificate } from "../../../services/passportVerification";
 import useDemoDataVersion from "../../../services/useDemoDataVersion";
 
+
 function getCertificateUrl(batch, response) {
   const certificate =
-    batch.certificate ||
-    response.certificate ||
-    batch.quality_certificate ||
-    response.quality_certificate;
+    batch?.certificate ||
+    response?.certificate ||
+    batch?.quality_certificate ||
+    response?.quality_certificate;
+
   return (
-    batch.certificate_url ||
-    response.certificate_url ||
-    batch.quality_certificate_url ||
-    response.quality_certificate_url ||
+    batch?.certificate_url ||
+    response?.certificate_url ||
+    batch?.quality_certificate_url ||
+    response?.quality_certificate_url ||
+    certificate?.file_url ||
     certificate?.url ||
     (typeof certificate === "string" ? certificate : "")
   );
 }
+
 
 function getProductBatches(products, batches) {
   const batchesByProduct = new Map();
@@ -161,39 +165,73 @@ export default function ShopPage() {
     );
   };
 
-  const verifyBatch = async (batch) => {
-    const batchCode = batch.batchCode || batch.batch_code;
-    if (DEMO_MODE) {
-      setToast({
-        message: "Demo data cannot be verified against Sepolia.",
-        type: "warning",
-      });
-      return;
+ 
+const verifyBatch = async (batch) => {
+  const batchCode = batch.batchCode || batch.batch_code;
+
+  if (DEMO_MODE) {
+    setToast({
+      message: "Demo data cannot be verified against Sepolia.",
+      type: "warning",
+    });
+    return;
+  }
+
+  setVerifyingBatchCode(batchCode);
+  setBatchVerificationStatus(batchCode, "not_checked");
+
+  try {
+    // Step 1: Get public passport information
+    const response = await getPassport(batchCode);
+
+    console.log("PUBLIC PASSPORT API RESPONSE:", response);
+
+    const passport = response?.batch || response;
+    const details = passport?.batch || passport;
+
+    // Step 2: Get certificate PDF URL
+    const certificateUrl = getCertificateUrl(details, response);
+
+    console.log("CERTIFICATE URL:", certificateUrl);
+
+    if (!certificateUrl) {
+      throw new Error("Certificate PDF URL was not provided by the passport API.");
     }
 
-    setVerifyingBatchCode(batchCode);
-    setBatchVerificationStatus(batchCode, "not_checked");
-    try {
-      const response = await getPassport(batchCode);
-      const passport = response?.batch || response;
-      const details = passport?.batch || passport;
-      const certificateUrl = getCertificateUrl(details, response);
-      const result = await verifyPassportCertificate(batchCode, certificateUrl);
-      setBatchVerificationStatus(batchCode, result.status);
-      setToast({
-        message:
-          result.status === "verified"
-            ? `Certificate for ${batchCode} matches the Sepolia contract hash.`
-            : `Certificate for ${batchCode} does not match the Sepolia contract hash.`,
-        type: result.status === "verified" ? "success" : "error",
-      });
-    } catch (verificationError) {
-      setBatchVerificationStatus(batchCode, "error");
-      setToast({ message: verificationError.message, type: "error" });
-    } finally {
-      setVerifyingBatchCode("");
-    }
-  };
+    // Step 3: Verify certificate against Sepolia
+    const result = await verifyPassportCertificate(
+      batchCode,
+      certificateUrl
+    );
+
+    console.log("CERTIFICATE VERIFICATION RESULT:", result);
+
+    // Step 4: Update verification status
+    setBatchVerificationStatus(batchCode, result.status);
+
+    setToast({
+      message:
+        result.status === "verified"
+          ? `Certificate for ${batchCode} matches the Sepolia contract hash.`
+          : `Certificate for ${batchCode} does not match the Sepolia contract hash.`,
+      type: result.status === "verified" ? "success" : "error",
+    });
+
+  } catch (verificationError) {
+    console.error("CERTIFICATE VERIFICATION ERROR:", verificationError);
+
+    setBatchVerificationStatus(batchCode, "error");
+
+    setToast({
+      message: verificationError.message,
+      type: "error",
+    });
+
+  } finally {
+    setVerifyingBatchCode("");
+  }
+};
+
 
   return (
     <section className="container-page py-10 sm:py-12">

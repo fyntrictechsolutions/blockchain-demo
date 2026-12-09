@@ -173,7 +173,7 @@ function BuyerDashboardContent() {
 
             <Link
               href="/shop"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-200 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
             >
               <ShoppingBag size={18} />
               Explore Steel
