@@ -10,7 +10,6 @@ ETHERSCAN_TX_URL = "https://sepolia.etherscan.io/tx/"
 
 
 def with_0x(value):
-    # The database stores the hash without 0x, the blockchain uses it with 0x
     if value and not value.startswith("0x"):
         return "0x" + value
     return value
@@ -18,13 +17,19 @@ def with_0x(value):
 
 class ProductGradeSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(source="grade_id", read_only=True)
-    name = serializers.CharField(source="grade_name", required=False)
+
+    name = serializers.CharField(
+        source="grade_name",
+        required=False,
+    )
+
     price_per_tonne = serializers.DecimalField(
         source="grade_price_per_tonne",
         max_digits=10,
         decimal_places=2,
         required=False,
     )
+
     is_active = serializers.BooleanField(
         source="grade_is_active",
         required=False,
@@ -36,10 +41,13 @@ class ProductGradeSerializer(serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         data = data.copy()
+
         if "name" not in data and "grade" in data:
             data["name"] = data["grade"]
+
         if "is_active" not in data and "active" in data:
             data["is_active"] = data["active"]
+
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -47,17 +55,24 @@ class ProductGradeSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "name": "This field is required."
             })
+
         return attrs
 
 
 class ProductSerializer(serializers.ModelSerializer):
     batches = serializers.SerializerMethodField()
+
     grades = ProductGradeSerializer(
         many=True,
         required=False,
         allow_empty=False,
     )
-    product_grade = serializers.CharField(write_only=True, required=False)
+
+    product_grade = serializers.CharField(
+        write_only=True,
+        required=False,
+    )
+
     product_price_per_tonne = serializers.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -72,16 +87,23 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         data = data.copy()
+
         if "grades" not in data and "available_grades" in data:
             data["grades"] = data["available_grades"]
+
         return super().to_internal_value(data)
 
     def validate_grades(self, grades):
-        names = [grade["grade_name"].casefold() for grade in grades]
+        names = [
+            grade["grade_name"].casefold()
+            for grade in grades
+        ]
+
         if len(names) != len(set(names)):
             raise serializers.ValidationError(
                 "Grade names must be unique within a product."
             )
+
         return grades
 
     def validate(self, attrs):
@@ -90,17 +112,22 @@ class ProductSerializer(serializers.ModelSerializer):
         legacy_price = attrs.get("product_price_per_tonne")
 
         if self.instance is None:
-            if grades is None and (not legacy_name or legacy_price is None):
+            if grades is None and (
+                not legacy_name or legacy_price is None
+            ):
                 raise serializers.ValidationError({
                     "grades": "Provide at least one grade."
                 })
+
             if grades is not None and legacy_price is None and any(
-                "grade_price_per_tonne" not in grade for grade in grades
+                "grade_price_per_tonne" not in grade
+                for grade in grades
             ):
                 raise serializers.ValidationError({
                     "grades": "Provide a price for each grade."
                 })
-        elif legacy_name is not None or legacy_price is not None:
+
+        elif legacy_name is not None:
             raise serializers.ValidationError({
                 "grades": "Use the grades list to update product grades."
             })
@@ -111,7 +138,11 @@ class ProductSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         grades_data = validated_data.pop("grades", None)
         legacy_name = validated_data.pop("product_grade", None)
-        legacy_price = validated_data.pop("product_price_per_tonne", None)
+        legacy_price = validated_data.pop(
+            "product_price_per_tonne",
+            None,
+        )
+
         product = super().create(validated_data)
 
         if grades_data is None:
@@ -128,15 +159,29 @@ class ProductSerializer(serializers.ModelSerializer):
             ),
             None,
         )
+
         for grade_data in grades_data:
-            grade_data.setdefault("grade_price_per_tonne", fallback_price)
-            ProductGrade.objects.create(grade_product=product, **grade_data)
+            grade_data.setdefault(
+                "grade_price_per_tonne",
+                fallback_price,
+            )
+
+            ProductGrade.objects.create(
+                grade_product=product,
+                **grade_data,
+            )
 
         return product
 
     @transaction.atomic
     def update(self, instance, validated_data):
         grades_data = validated_data.pop("grades", None)
+
+        legacy_price = validated_data.pop(
+            "product_price_per_tonne",
+            None,
+        )
+
         product = super().update(instance, validated_data)
 
         if grades_data is not None:
@@ -144,44 +189,84 @@ class ProductSerializer(serializers.ModelSerializer):
                 grade.grade_name.casefold(): grade
                 for grade in product.grades.all()
             }
+
             fallback_price = next(
-                (grade.grade_price_per_tonne for grade in existing.values()),
+                (
+                    grade.grade_price_per_tonne
+                    for grade in existing.values()
+                ),
                 None,
             )
+
             for data in grades_data:
-                grade = existing.get(data["grade_name"].casefold())
+                grade = existing.get(
+                    data["grade_name"].casefold()
+                )
+
                 if grade:
                     for field, value in data.items():
                         setattr(grade, field, value)
+
                     grade.save()
+
                 else:
-                    data.setdefault("grade_price_per_tonne", fallback_price)
+                    data.setdefault(
+                        "grade_price_per_tonne",
+                        fallback_price,
+                    )
+
                     if data.get("grade_price_per_tonne") is None:
                         raise serializers.ValidationError({
                             "grades": (
                                 "A price is required to add the first grade."
                             )
                         })
-                    ProductGrade.objects.create(grade_product=product, **data)
+
+                    ProductGrade.objects.create(
+                        grade_product=product,
+                        **data,
+                    )
+
+        if legacy_price is not None:
+            first_active_grade = product.grades.filter(
+                grade_is_active=True
+            ).first()
+
+            if not first_active_grade:
+                raise serializers.ValidationError({
+                    "product_price_per_tonne": (
+                        "Activate at least one grade before updating the price."
+                    )
+                })
+
+            first_active_grade.grade_price_per_tonne = legacy_price
+
+            first_active_grade.save(
+                update_fields=["grade_price_per_tonne"]
+            )
 
         return product
 
     def to_representation(self, product):
         data = super().to_representation(product)
 
-        # Keep the old single-grade response keys for frontend compatibility.
         active_grades = [
-            grade for grade in product.grades.all()
+            grade
+            for grade in product.grades.all()
             if grade.grade_is_active
         ]
+
         first_grade = active_grades[0] if active_grades else None
 
         data["product_grade"] = (
             first_grade.grade_name if first_grade else None
         )
+
         data["product_price_per_tonne"] = (
-            str(first_grade.grade_price_per_tonne) if first_grade else None
+            str(first_grade.grade_price_per_tonne)
+            if first_grade else None
         )
+
         return data
 
     def get_batches(self, product):
@@ -193,18 +278,24 @@ class ProductSerializer(serializers.ModelSerializer):
                 key=lambda doc: doc.document_uploaded_at,
                 reverse=True,
             )
+
             document = documents[0] if documents else None
 
             register_txs = sorted(
                 [
-                    tx for tx in batch.chain_transactions.all()
+                    tx
+                    for tx in batch.chain_transactions.all()
                     if tx.chain_tx_kind
                     == ChainTx.TransactionType.REGISTER_BATCH
                 ],
                 key=lambda tx: tx.chain_tx_created_at,
                 reverse=True,
             )
-            register_tx = register_txs[0] if register_txs else None
+
+            register_tx = (
+                register_txs[0] if register_txs else None
+            )
+
             grade_name = (
                 batch.batch_grade.grade_name
                 if batch.batch_grade else None
@@ -217,17 +308,26 @@ class ProductSerializer(serializers.ModelSerializer):
                 "grade": grade_name,
                 "quantity": batch.batch_quantity,
                 "manufacturing_date": batch.batch_manufacturing_date,
-                "current_holder": batch.batch_current_holder.company_name,
-                "certificate_hash": (
-                    with_0x(document.document_sha256) if document else None
+                "current_holder": (
+                    batch.batch_current_holder.company_name
+                    if batch.batch_current_holder else None
                 ),
-                "tx_hash": register_tx.chain_tx_hash if register_tx else None,
+                "certificate_hash": (
+                    with_0x(document.document_sha256)
+                    if document else None
+                ),
+                "tx_hash": (
+                    register_tx.chain_tx_hash
+                    if register_tx else None
+                ),
                 "tx_status": (
-                    register_tx.chain_tx_status if register_tx else None
+                    register_tx.chain_tx_status
+                    if register_tx else None
                 ),
                 "etherscan_url": (
                     ETHERSCAN_TX_URL + register_tx.chain_tx_hash
-                    if register_tx and register_tx.chain_tx_hash else None
+                    if register_tx and register_tx.chain_tx_hash
+                    else None
                 ),
                 "on_chain_verified": bool(
                     register_tx
@@ -241,6 +341,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
 class BatchSerializer(serializers.ModelSerializer):
     batch_grade = serializers.CharField()
+
     certificate_hash = serializers.SerializerMethodField()
     tx_hash = serializers.SerializerMethodField()
     tx_status = serializers.SerializerMethodField()
@@ -297,11 +398,13 @@ class BatchSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         product = attrs.get("batch_product") or (
-            self.instance.batch_product if self.instance else None
+            self.instance.batch_product
+            if self.instance else None
         )
 
         grade = attrs.get("batch_grade") or (
-            self.instance.batch_grade if self.instance else None
+            self.instance.batch_grade
+            if self.instance else None
         )
 
         if "batch_grade" in attrs:
@@ -322,9 +425,15 @@ class BatchSerializer(serializers.ModelSerializer):
 
             attrs["batch_grade"] = grade
 
-        if grade and product and grade.grade_product_id != product.product_id:
+        if (
+            grade
+            and product
+            and grade.grade_product_id != product.product_id
+        ):
             raise serializers.ValidationError({
-                "batch_grade": "The grade must belong to the selected product."
+                "batch_grade": (
+                    "The grade must belong to the selected product."
+                )
             })
 
         return attrs
