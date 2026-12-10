@@ -147,7 +147,11 @@ class TamperCertificateView(APIView):
 
     def post(self, request, batch_code):
         batch = get_object_or_404(Batch, batch_code=batch_code)
-
+        if not batch.batch_is_test:
+            return Response(
+                {'detail': 'Only batches marked as test batches can be tampered with.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
         document = batch.documents.order_by('-document_uploaded_at').first()
         if document is None:
             return Response(

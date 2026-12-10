@@ -91,6 +91,9 @@ class Batch(models.Model):
         null=True,
         blank=True
     )
+    
+    # Only batches marked as test batches can be used on the Tamper Simulation page
+    batch_is_test = models.BooleanField(default=False)
 
     batch_created_at = models.DateTimeField(auto_now_add=True)
     batch_updated_at = models.DateTimeField(auto_now=True)
