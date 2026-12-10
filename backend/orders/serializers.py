@@ -3,7 +3,7 @@ from django.db import transaction
 from decimal import Decimal
 
 from rest_framework import serializers
-
+from chain.models import ChainTx
 from .models import Order, OrderItem
 from catalog.models import Batch
 from accounts.models import User
@@ -178,6 +178,8 @@ class OrderReadSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    custody_transfer = serializers.SerializerMethodField()
+
     class Meta:
         model = Order
         fields = [
@@ -189,4 +191,41 @@ class OrderReadSerializer(serializers.ModelSerializer):
             'order_created_at',
             'order_updated_at',
             'items',
+            'custody_transfer',
         ]
+
+    def get_custody_transfer(self, order):
+        tx = (
+            ChainTx.objects
+            .filter(
+                chain_tx_order=order,
+                chain_tx_kind=ChainTx.TransactionType.TRANSFER_CUSTODY
+            )
+            .select_related(
+                'chain_tx_from_company',
+                'chain_tx_to_company'
+            )
+            .order_by('-chain_tx_created_at')
+            .first()
+        )
+
+        if not tx:
+            return None
+
+        return {
+            'transaction_hash': tx.chain_tx_hash,
+            'status': tx.chain_tx_status,
+            'block_number': tx.chain_tx_block_number,
+            'from_company': (
+                tx.chain_tx_from_company.company_name
+                if tx.chain_tx_from_company else None
+            ),
+            'to_company': (
+                tx.chain_tx_to_company.company_name
+                if tx.chain_tx_to_company else None
+            ),
+            'etherscan_url': (
+                f'https://sepolia.etherscan.io/tx/{tx.chain_tx_hash}'
+                if tx.chain_tx_hash else None
+            ),
+        }
