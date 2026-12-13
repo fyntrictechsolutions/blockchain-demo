@@ -118,9 +118,10 @@ function BuyerDashboardContent() {
               )} Tonnes`
             : `${order.quantity || "—"} Tonnes`,
           batch,
-          status: String(order.status || "placed")
-            .replace(/_/g, " ")
-            .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+     status: String(order.order_status || order.status || "placed")
+  .toLowerCase()
+  .replace(/_/g, " ")
+  .replace(/\b\w/g, (letter) => letter.toUpperCase()),
           date: orderDate ? new Date(orderDate).toLocaleDateString() : "—",
         };
       }),
@@ -131,12 +132,18 @@ function BuyerDashboardContent() {
     (count, product) => count + (product.batches?.length || 0),
     0,
   );
-  const activeOrders = orders.filter(
-    (order) =>
-      !["delivered", "delivered_demo", "cancelled", "canceled"].includes(
-        String(order.status || "").toLowerCase(),
-      ),
-  ).length;
+ const activeOrders = orders.filter((order) => {
+  const status = String(
+    order.order_status || order.status || ""
+  ).toLowerCase();
+
+  return ![
+    "delivered",
+    "delivered_demo",
+    "cancelled",
+    "canceled",
+  ].includes(status);
+}).length;
 
   const handleSearch = (e) => {
     e.preventDefault();

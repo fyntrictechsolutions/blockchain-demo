@@ -311,10 +311,11 @@ export default function PassportPage() {
     batch.custody_history ||
     [];
 
-  // Latest blockchain transaction
-  const latestTransaction = timeline.length
-    ? timeline[timeline.length - 1]
-    : {};
+  const latestTransaction = [...timeline]
+  .reverse()
+  .find((item) => item.kind === "TRANSFER_CUSTODY") ||
+  timeline[timeline.length - 1] ||
+  {};
 
   const txHash =
     batch.transaction_hash ||
@@ -739,26 +740,17 @@ export default function PassportPage() {
                     )}
                   </div>
 
-                  <p className="mt-2 text-sm">
-                    <span className="text-slate-500">
-                      From:{" "}
-                    </span>
-                    {item.from_party ||
-                      item.from_holder ||
-                      item.from ||
-                      "—"}
-                  </p>
+<p className="mt-2 text-sm">
+  <span className="text-slate-500">From: </span>
+  {item.from_company || "—"}
+</p>
 
-                  <p className="text-sm">
-                    <span className="text-slate-500">
-                      To:{" "}
-                    </span>
-                    {item.to_party ||
-                      item.to_holder ||
-                      item.to ||
-                      "—"}
-                  </p>
-
+{item.kind === "TRANSFER_CUSTODY" && (
+  <p className="text-sm">
+    <span className="text-slate-500">To: </span>
+    {item.to_company || "—"}
+  </p>
+)}
                   <p className="mt-2 text-xs text-slate-500">
                     {formatDate(
                       item.timestamp ||

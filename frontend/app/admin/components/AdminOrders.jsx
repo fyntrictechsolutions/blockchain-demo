@@ -467,23 +467,36 @@ export function OrdersTable({
                             : "—"}
                         </td>
 
-                        <td className="break-all p-2">
-                          {transactionHash ? (
-                            <a
-                              href={`https://sepolia.etherscan.io/tx/${transactionHash}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              title="View transaction on Sepolia Etherscan"
-                              className="break-all font-mono text-xs text-blue-800 underline"
-                            >
-                              {transactionHash}
-                            </a>
-                          ) : (
-                            <span className="text-xs text-gray-500">
-                              Not available
-                            </span>
-                          )}
-                        </td>
+                       <td className="break-words p-2">
+  {custody ? (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-gray-800">
+        {custody.from_company || "Unknown sender"}
+        <span className="mx-1 text-blue-600">→</span>
+        {custody.to_company || "Unknown receiver"}
+      </p>
+
+      {transactionHash ? (
+        <a
+          href={`https://sepolia.etherscan.io/tx/${transactionHash}`}
+          target="_blank"
+          rel="noreferrer"
+          className="break-all font-mono text-xs text-blue-800 underline"
+        >
+          View transaction
+        </a>
+      ) : (
+        <span className="text-xs text-gray-500">
+          Transaction hash unavailable
+        </span>
+      )}
+    </div>
+  ) : (
+    <span className="text-xs text-gray-500">
+      No custody transfer recorded
+    </span>
+  )}
+</td>
                       </>
                     )}
 
