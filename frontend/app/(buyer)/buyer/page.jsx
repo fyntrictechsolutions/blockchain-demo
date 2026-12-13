@@ -96,7 +96,7 @@ function BuyerDashboardContent() {
           order.batch?.batchCode ||
           firstItem.batch_code ||
           "";
-        const orderDate = order.created_at || order.createdAt;
+        const orderDate = order.created_at || order.createdAt || order.order_created_at;
 
         return {
           id: order.orderId || order.order_id || order.id || order._id || "—",
